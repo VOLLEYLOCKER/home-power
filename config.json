@@ -1,0 +1,39 @@
+{
+  "queue": "GPV17.1",
+  "off_before_min": 10,
+  "on_after_min": 15,
+  "set_relay_status_off": true,
+  "restore_per_run": 1,
+  "devices": [
+    {
+      "id": "bf9f8c99ac8efc251eii9s",
+      "name": "великий бойлер",
+      "control": true
+    },
+    {
+      "id": "bf17f801d08495a5644cds",
+      "name": "маленький бойлер",
+      "control": true
+    },
+    {
+      "id": "bf8298e71c215b7391sbr3",
+      "name": "обогреватель",
+      "control": true
+    },
+    {
+      "id": "bf88f44fd2f19e1539nbjh",
+      "name": "кондер",
+      "control": true
+    },
+    {
+      "id": "bf704dab6411e7005ehksz",
+      "name": "T34 кухонна техніка",
+      "control": true
+    },
+    {
+      "id": "bfcf8d029ddb643a940bax",
+      "name": "холодильник + кухня",
+      "control": false
+    }
+  ]
+}

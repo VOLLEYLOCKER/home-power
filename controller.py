@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""Контролер розеток Tuya за графіком відключень ДТЕК Дніпро (черга 17.1).
+
+Що робить кожен запуск (раз на ~5 хв, GitHub Actions):
+  1. Тягне відкриті дані графіка і будує вікна «без світла» для черги.
+  2. ВИМИКАЄ розетки за OFF_BEFORE хв до початку відключення і тримає вимкненими.
+  3. ВМИКАЄ назад (лише ті, що були ввімкнені до відключення) через ON_AFTER хв
+     після кінця відключення. Перевірки реальної наявності світла немає — за вибором власника.
+  4. Пише навантаження (Вт, В, А) з усіх розеток у load_log.csv.
+
+Запуск:  python controller.py [--dry-run] [--now 2026-12-12T13:00:00+02:00] [--state-dir state]
+Ключі беруться зі змінних середовища: TUYA_ACCESS_ID, TUYA_ACCESS_SECRET, TUYA_REGION (eu).
+"""
+import argparse, csv, json, os, sys, urllib.request
+from datetime import datetime, timedelta, date, time as dtime
+from zoneinfo import ZoneInfo
+
+KYIV = ZoneInfo("Europe/Kyiv")
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCHEDULE_URL = "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/dnipro.json"
+
+
+def load_config():
+    with open(os.path.join(HERE, "config.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+# ───────────────────────── графік ─────────────────────────
+
+# значення клітинок години: час у цій половині години БЕЗ світла?  (перша, друга половина)
+SLOT_OFF = {
+    "yes": (False, False),
+    "no": (True, True),
+    "maybe": (True, True),       # «можливо відключення» — вважаємо відключенням (обережно)
+    "first": (True, False),
+    "mfirst": (True, False),
+    "second": (False, True),
+    "msecond": (False, True),
+}
+
+
+def day_cells(hours):
+    """hours: {"1": "no", ... "24": "yes"} -> список із 48 bool (True = без світла), по 30 хв."""
+    cells = []
+    for h in range(1, 25):
+        a, b = SLOT_OFF.get(hours.get(str(h), "yes"), (False, False))
+        cells += [a, b]
+    return cells
+
+
+def build_outages(data, queue, now):
+    """Повертає список (start, end) без світла (aware datetime, Київ) за вчора..післязавтра."""
+    fact = (data.get("fact") or {}).get("data") or {}
+    preset = (data.get("preset") or {}).get("data", {}).get(queue, {})
+    fact_by_date = {}
+    for ts, groups in fact.items():
+        d = datetime.fromtimestamp(int(ts), KYIV).date()
+        if queue in groups:
+            fact_by_date[d] = groups[queue]
+    today = now.astimezone(KYIV).date()
+    cells_all, origin = [], None
+    for off in range(-1, 3):
+        d = today + timedelta(days=off)
+        hours = fact_by_date.get(d) or preset.get(str(d.isoweekday()), {})
+        if origin is None:
+            origin = datetime.combine(d, dtime(0, 0), KYIV)
+        cells_all += day_cells(hours)
+    outages, cur = [], None
+    for i, off in enumerate(cells_all):
+        t = origin + timedelta(minutes=30 * i)
+        if off and cur is None:
+            cur = t
+        elif not off and cur is not None:
+            outages.append((cur, t))
+            cur = None
+    if cur is not None:
+        outages.append((cur, origin + timedelta(minutes=30 * len(cells_all))))
+    return outages, (today in fact_by_date)
+
+
+def current_cut(outages, now, off_before, on_after):
+    """Вікно «розетки мають бути вимкнені»: [start-off_before, end+on_after). Повертає (id, start, end) або None."""
+    wins = sorted((s - off_before, e + on_after) for s, e in outages)
+    merged = []
+    for s, e in wins:
+        if merged and s <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], e)
+        else:
+            merged.append([s, e])
+    for s, e in merged:
+        if s <= now < e:
+            return s.isoformat(), s, e
+    return None
+
+
+def fetch_schedule(state_dir):
+    cache = os.path.join(state_dir, "schedule_cache.json")
+    try:
+        req = urllib.request.Request(SCHEDULE_URL, headers={"User-Agent": "home-power/1.0"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        with open(cache, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        return data, "live"
+    except Exception as e:  # noqa
+        print(f"!! не вдалося завантажити графік: {e}", file=sys.stderr)
+        if os.path.exists(cache):
+            with open(cache, encoding="utf-8") as f:
+                return json.load(f), "cache"
+        return None, "none"
+
+
+# ───────────────────────── Tuya ─────────────────────────
+
+class TuyaCloud:
+    def __init__(self, region, key, secret, any_device):
+        import tinytuya
+        self.c = tinytuya.Cloud(apiRegion=region, apiKey=key, apiSecret=secret, apiDeviceID=any_device)
+
+    def status(self, dev):
+        r = self.c.getstatus(dev)
+        if not isinstance(r, dict) or not r.get("success"):
+            return None
+        return {x["code"]: x["value"] for x in r.get("result", [])}
+
+    def command(self, dev, code, value):
+        r = self.c.sendcommand(dev, {"commands": [{"code": code, "value": value}]})
+        return bool(isinstance(r, dict) and r.get("success"))
+
+
+class DryCloud:
+    """Для --dry-run та тестів: нічого не відправляє, стан тримає в пам'яті."""
+    def __init__(self, devices):
+        self.s = {d["id"]: {"switch_1": True, "relay_status": "memory", "cur_power": 0} for d in devices}
+        self.log = []
+
+    def status(self, dev):
+        return dict(self.s[dev])
+
+    def command(self, dev, code, value):
+        self.log.append((dev, code, value))
+        self.s[dev][code] = value
+        return True
+
+
+def switch_code(status):
+    for c in ("switch_1", "switch"):
+        if c in status:
+            return c
+    return None
+
+
+# ───────────────────────── головна логіка ─────────────────────────
+
+def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
+    os.makedirs(state_dir, exist_ok=True)
+    state_path = os.path.join(state_dir, "state.json")
+    state = json.load(open(state_path, encoding="utf-8")) if os.path.exists(state_path) else {"devices": {}}
+
+    data, src = (schedule, "given") if schedule else fetch_schedule(state_dir)
+    if data is None:
+        print("Немає ні графіка, ні кешу — нічого не чіпаю.")
+        return 1
+    outages, have_today = build_outages(data, cfg["queue"], now)
+    off_b, on_a = timedelta(minutes=cfg["off_before_min"]), timedelta(minutes=cfg["on_after_min"])
+    cut = current_cut(outages, now, off_b, on_a)
+    phase = "CUT" if cut else "ALLOW"
+    print(f"[{now.isoformat()}] графік: {src}, на сьогодні дані фактичні: {have_today}, режим: {phase}")
+    if not have_today:
+        print("!! У джерела немає даних на сьогодні — беру тижневий шаблон.")
+
+    rows, summary = [], []
+    restored_now, per_run = 0, cfg.get("restore_per_run", 2)   # вмикаємо не всі одразу — щоб не було стрибка навантаження
+    for dev in cfg["devices"]:
+        did, name, controlled = dev["id"], dev["name"], dev.get("control", False)
+        ds = state["devices"].setdefault(did, {})
+        st = cloud.status(did)
+        if st is None:
+            rows.append([now.isoformat(), did, name, "offline", "", "", "", ""])
+            summary.append(f"{name}: НЕ НА ЗВ'ЯЗКУ")
+            continue
+        code = switch_code(st)
+        is_on = bool(st.get(code)) if code else None
+        pw = st.get("cur_power"); vol = st.get("cur_voltage"); cur = st.get("cur_current"); ele = st.get("add_ele")
+        rows.append([now.isoformat(), did, name, "on" if is_on else "off",
+                     "" if pw is None else round(pw / 10, 1),
+                     "" if vol is None else round(vol / 10, 1),
+                     "" if cur is None else cur,
+                     "" if ele is None else round(ele / 1000, 3)])
+        summary.append(f"{name}: {'ON' if is_on else 'off'}" + ("" if pw is None else f" {round(pw/10,1)} Вт"))
+        if not controlled or code is None:
+            continue
+
+        # одноразово: «стан після появи живлення» = вимкнено
+        if cfg.get("set_relay_status_off") and not ds.get("relay_done"):
+            if "relay_status" not in st:
+                ds["relay_done"] = True
+            elif st["relay_status"] == "off" or cloud.command(did, "relay_status", "off"):
+                ds["relay_done"] = True
+                print(f"  {name}: relay_status -> off")
+
+        if cut:
+            cid = cut[0]
+            if ds.get("cut_id") != cid:           # нове вікно відключення
+                ds.update(cut_id=cid, was_on=is_on, restored=False)
+            if is_on:
+                ok = cloud.command(did, code, False)
+                print(f"  {name}: вимикаю ({'ok' if ok else 'ПОМИЛКА'})")
+        else:
+            if ds.get("cut_id") and not ds.get("restored"):
+                if ds.get("was_on") and not is_on:
+                    if restored_now >= per_run:
+                        continue                       # наступним запуском
+                    restored_now += 1
+                    ok = cloud.command(did, code, True)
+                    print(f"  {name}: вмикаю після відключення ({'ok' if ok else 'ПОМИЛКА'})")
+                    if ok:
+                        ds["restored"] = True
+                else:
+                    ds["restored"] = True
+
+    # лог навантаження
+    log_path = os.path.join(state_dir, "load_log.csv")
+    new = not os.path.exists(log_path)
+    with open(log_path, "a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(["time", "device_id", "name", "switch", "power_w", "voltage_v", "current_ma", "energy_kwh"])
+        w.writerows(rows)
+    with open(state_path, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=1)
+    line = f"{now.astimezone(KYIV):%H:%M} {phase} | " + "; ".join(summary)
+    print(line)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write(line + "\n\n")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--now")
+    ap.add_argument("--state-dir", default=os.path.join(HERE, "state"))
+    ap.add_argument("--show-outages", action="store_true")
+    a = ap.parse_args()
+    cfg = load_config()
+    now = datetime.fromisoformat(a.now) if a.now else datetime.now(KYIV)
+    if a.show_outages:
+        data, _ = fetch_schedule(a.state_dir)
+        outs, _ = build_outages(data, cfg["queue"], now)
+        for s, e in outs:
+            print(f"{s:%d.%m %H:%M} – {e:%d.%m %H:%M}")
+        return 0
+    if a.dry_run:
+        cloud = DryCloud(cfg["devices"])
+    else:
+        cloud = TuyaCloud(os.environ.get("TUYA_REGION", "eu"), os.environ["TUYA_ACCESS_ID"],
+                          os.environ["TUYA_ACCESS_SECRET"], cfg["devices"][0]["id"])
+    return run(now, a.state_dir, cloud, cfg, dry=a.dry_run)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
