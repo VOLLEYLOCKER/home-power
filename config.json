@@ -1,6 +1,6 @@
 {
   "queue": "GPV17.1",
-  "off_before_min": 10,
+  "off_before_min": 15,
   "on_after_min": 15,
   "set_relay_status_off": true,
   "restore_per_run": 1,
