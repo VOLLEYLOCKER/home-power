@@ -40,6 +40,7 @@ jobs:
         env:
           TUYA_ACCESS_ID: ${{ secrets.TUYA_ACCESS_ID }}
           TUYA_ACCESS_SECRET: ${{ secrets.TUYA_ACCESS_SECRET }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TUYA_REGION: ${{ vars.TUYA_REGION || 'eu' }}
         run: python controller.py --state-dir state
 

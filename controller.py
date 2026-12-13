@@ -180,6 +180,17 @@ def switch_code(status):
 
 # ───────────────────────── головна логіка ─────────────────────────
 
+def notify(text):
+    topic = os.environ.get("NTFY_TOPIC", "").strip()
+    if not topic:
+        return
+    try:
+        req = urllib.request.Request("https://ntfy.sh/" + topic, data=text.encode("utf-8"), method="POST")
+        urllib.request.urlopen(req, timeout=8).read()
+    except Exception as e:
+        print("  notify error:", e)
+
+
 def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     os.makedirs(state_dir, exist_ok=True)
     state_path = os.path.join(state_dir, "state.json")
@@ -250,6 +261,8 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
             if is_on or dev.get("force_off"):
                 ok = cloud.command(did, code, False)
                 print(f"  {name}: вимикаю ({'ok' if ok else 'ПОМИЛКА'})")
+                if is_on:
+                    notify(f"🔴 {name}: ВИМКНЕНО роботом ({'ок' if ok else 'ПОМИЛКА, повторю'})")
                 ds["restored"] = False
         else:
             if ds.get("cut_id") and not ds.get("restored"):
@@ -264,6 +277,7 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                     if ok:
                         ds["restored"] = True
                         state["last_restore"] = now.isoformat()
+                        notify(f"🟢 {name}: УВІМКНЕНО роботом після світла")
                 else:
                     ds["restored"] = True
 
