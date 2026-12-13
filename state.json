@@ -15,7 +15,7 @@
    "relay_done": true,
    "cut_id": "manual:2026-12-13T21:45:00+02:00",
    "was_on": true,
-   "restored": false
+   "restored": true
   },
   "bf88f44fd2f19e1539nbjh": {
    "cut_id": "manual:2026-12-13T21:45:00+02:00",
@@ -33,7 +33,7 @@
  },
  "grid": {
   "volt": {
-   "bf9f8c99ac8efc251eii9s": 211.3,
+   "bf9f8c99ac8efc251eii9s": 215.7,
    "bf17f801d08495a5644cds": 211.6,
    "bf8298e71c215b7391sbr3": 189.5,
    "bf88f44fd2f19e1539nbjh": 212.8,
@@ -43,9 +43,9 @@
   "on_since": "2026-12-13T18:58:37.039450+02:00",
   "no_grid_since": "2026-12-13T18:33:26.666978+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-13T19:27:21.982688+02:00"
+  "last_ev_on": "2026-12-13T19:28:24.857075+02:00"
  },
  "last_log": "2026-12-13T19:25:36.135570+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-13T19:22:28.877594+02:00"
+ "last_restore": "2026-12-13T19:28:24.857075+02:00"
 }
