@@ -49,5 +49,15 @@
     221.0
   ],
   "restore_gap_min": 5,
-  "log_every_sec": 240
+  "log_every_sec": 240,
+  "station_bands": {
+    "bf9f8c99ac8efc251eii9s": [
+      220.5,
+      225.5
+    ]
+  },
+  "grid_ignore": [
+    "bf8298e71c215b7391sbr3",
+    "bf704dab6411e7005ehksz"
+  ]
 }

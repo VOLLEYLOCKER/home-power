@@ -161,6 +161,9 @@ def grid_update(state, sts, cfg, now):
         v = v / 10
         prev = g["volt"].get(did)
         g["volt"][did] = v
+        if did in cfg.get("grid_ignore", []):          # розетки з «застиглими» даними не враховуємо
+            continue
+        lo, hi = cfg.get("station_bands", {}).get(did, cfg.get("station_band", [217.0, 221.0]))
         changed = prev is not None and v != prev
         if did != ref and not changed:
             continue
