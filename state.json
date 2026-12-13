@@ -1,33 +1,33 @@
 {
  "devices": {
   "bf9f8c99ac8efc251eii9s": {
-   "cut_id": "manual:2026-12-13T16:45:00+02:00",
+   "cut_id": "2026-12-13T16:45:00+02:00",
    "was_on": true,
-   "restored": true
+   "restored": false
   },
   "bf17f801d08495a5644cds": {
-   "cut_id": "manual:2026-12-13T16:45:00+02:00",
+   "cut_id": "2026-12-13T16:45:00+02:00",
    "was_on": true,
-   "restored": true,
+   "restored": false,
    "relay_done": true
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
-   "cut_id": "manual:2026-12-13T16:45:00+02:00",
+   "cut_id": "2026-12-13T16:45:00+02:00",
    "was_on": true,
-   "restored": true
+   "restored": false
   },
   "bf88f44fd2f19e1539nbjh": {
-   "cut_id": "manual:2026-12-13T16:45:00+02:00",
+   "cut_id": "2026-12-13T16:45:00+02:00",
    "was_on": false,
-   "restored": true,
+   "restored": false,
    "relay_done": true
   },
   "bf704dab6411e7005ehksz": {
    "relay_done": true,
-   "cut_id": "manual:2026-12-13T16:45:00+02:00",
+   "cut_id": "2026-12-13T16:45:00+02:00",
    "was_on": true,
-   "restored": true
+   "restored": false
   },
   "bfcf8d029ddb643a940bax": {}
  },
@@ -38,11 +38,11 @@
    "bf8298e71c215b7391sbr3": 189.5,
    "bf88f44fd2f19e1539nbjh": 207.4,
    "bf704dab6411e7005ehksz": 209.4,
-   "bfcf8d029ddb643a940bax": 202.9
+   "bfcf8d029ddb643a940bax": 201.6
   },
   "on_since": "2026-12-13T15:27:22.969271+02:00"
  },
- "last_log": "2026-12-13T16:40:59.433843+02:00",
+ "last_log": "2026-12-13T16:45:49.058352+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-13T16:31:18.118459+02:00"
 }
