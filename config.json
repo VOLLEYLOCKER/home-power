@@ -8,17 +8,20 @@
     {
       "id": "bf9f8c99ac8efc251eii9s",
       "name": "великий бойлер",
-      "control": true
+      "control": true,
+      "auto_on": true
     },
     {
       "id": "bf17f801d08495a5644cds",
       "name": "маленький бойлер",
-      "control": true
+      "control": true,
+      "auto_on": true
     },
     {
       "id": "bf8298e71c215b7391sbr3",
       "name": "обогреватель",
-      "control": true
+      "control": true,
+      "auto_on": true
     },
     {
       "id": "bf88f44fd2f19e1539nbjh",

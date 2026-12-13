@@ -206,13 +206,13 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
         if cut:
             cid = cut[0]
             if ds.get("cut_id") != cid:           # нове вікно відключення
-                ds.update(cut_id=cid, was_on=is_on, restored=False)
+                ds.update(cut_id=cid, was_on=bool(is_on or dev.get("auto_on")), restored=False)
             if is_on:
                 ok = cloud.command(did, code, False)
                 print(f"  {name}: вимикаю ({'ok' if ok else 'ПОМИЛКА'})")
         else:
             if ds.get("cut_id") and not ds.get("restored"):
-                if ds.get("was_on") and not is_on:
+                if (ds.get("was_on") or dev.get("auto_on")) and not is_on:
                     if restored_now >= per_run:
                         continue                       # наступним запуском
                     restored_now += 1
