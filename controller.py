@@ -164,6 +164,10 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     outages, have_today = build_outages(data, cfg["queue"], now)
     off_b, on_a = timedelta(minutes=cfg["off_before_min"]), timedelta(minutes=cfg["on_after_min"])
     cut = current_cut(outages, now, off_b, on_a)
+    fa = cfg.get("force_allow_until")               # ручний дозвіл: світло є раніше за графік
+    if cut and fa and now < datetime.fromisoformat(fa):
+        print(f"Ручний дозвіл до {fa}: графік ігнорую, розетки не вимикаю.")
+        cut = None
     phase = "CUT" if cut else "ALLOW"
     print(f"[{now.isoformat()}] графік: {src}, на сьогодні дані фактичні: {have_today}, режим: {phase}")
     if not have_today:
