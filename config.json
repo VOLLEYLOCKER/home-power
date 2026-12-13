@@ -49,6 +49,5 @@
     221.0
   ],
   "restore_gap_min": 5,
-  "log_every_sec": 240,
-  "force_cut_until": "2026-12-13T21:45:00+02:00"
+  "log_every_sec": 240
 }
