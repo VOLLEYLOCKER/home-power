@@ -213,15 +213,51 @@ def switch_code(status):
 
 # ───────────────────────── головна логіка ─────────────────────────
 
-def notify(text):
+def notify(text, buttons=True):
+    """Сповіщення в ntfy (JSON, щоб працювала кирилиця). До кожного — кнопки керування з телефона."""
     topic = os.environ.get("NTFY_TOPIC", "").strip()
     if not topic:
         return
+    msg = {"topic": topic, "message": text}
+    if buttons:
+        cmd = "https://ntfy.sh/" + topic + "-cmd"
+        msg["actions"] = [
+            {"action": "http", "label": "⛔ Вимкнути все", "url": cmd, "method": "POST", "body": "off", "clear": True},
+            {"action": "http", "label": "✅ Дозволити знову", "url": cmd, "method": "POST", "body": "on", "clear": True},
+        ]
     try:
-        req = urllib.request.Request("https://ntfy.sh/" + topic, data=text.encode("utf-8"), method="POST")
+        req = urllib.request.Request("https://ntfy.sh/", data=json.dumps(msg).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"}, method="POST")
         urllib.request.urlopen(req, timeout=8).read()
     except Exception as e:
         print("  notify error:", e)
+
+
+def poll_cmd(state):
+    """Команди з кнопок телефона: тема <NTFY_TOPIC>-cmd, повідомлення 'off' або 'on'. Повертає останню нову команду."""
+    topic = os.environ.get("NTFY_TOPIC", "").strip()
+    if not topic:
+        return None
+    try:
+        raw = urllib.request.urlopen(f"https://ntfy.sh/{topic}-cmd/json?poll=1&since=10m", timeout=8).read().decode("utf-8")
+    except Exception as e:
+        print("  poll error:", e)
+        return None
+    seen = state.setdefault("cmd_seen", [])
+    cmd = None
+    for line in raw.splitlines():
+        try:
+            m = json.loads(line)
+        except Exception:
+            continue
+        if m.get("event") != "message" or m.get("id") in seen:
+            continue
+        seen.append(m["id"])
+        txt = (m.get("message") or "").strip().lower()
+        if txt in ("off", "on"):
+            cmd = txt
+    del seen[:-30]
+    return cmd
 
 
 def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
@@ -244,10 +280,22 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     if fc and now < datetime.fromisoformat(fc):
         print(f"Ручне відключення до {fc}: вимикаю як під час відключення.")
         cut = ("manual:" + fc, datetime.fromisoformat(fc))
+    cmd = poll_cmd(state) if not dry else None
+    if cmd == "off":
+        state["panic_until"] = (now + timedelta(hours=3)).isoformat()
+        print("КНОПКА: вимкнути все на 3 год.")
+        notify("⛔ Кнопка натиснута: усе вимкнено на 3 год (крім холодильника)")
+    elif cmd == "on":
+        state["panic_until"] = None
+        print("КНОПКА: дозволити знову.")
+        notify("✅ Кнопка: обмеження знято, далі працюю за графіком")
+    pu = state.get("panic_until")
+    if pu and now < datetime.fromisoformat(pu):
+        cut = ("panic:" + pu, datetime.fromisoformat(pu))
     sts = {d["id"]: cloud.status(d["id"]) for d in cfg["devices"]}
     g = grid_update(state, sts, cfg, now)
     use_v = cfg.get("use_voltage", True)           # false = рішення лише за графіком
-    if use_v and cut and g.get("on_since") and not str(cut[0]).startswith("manual:"):
+    if use_v and cut and g.get("on_since") and not str(cut[0]).startswith(("manual:", "panic:")):
         since = datetime.fromisoformat(g["on_since"])
         for so, eo in outages:
             if so <= now < eo and since >= so and now - since >= on_a:
@@ -272,6 +320,9 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     if os.environ.get("NTFY_TOPIC", "").strip() and not state.get("ntfy_hello") and not dry:
         notify("✅ Робот бойлера підключений: сповіщення про вмикання/вимикання працюють")
         state["ntfy_hello"] = True
+    if os.environ.get("NTFY_TOPIC", "").strip() and not state.get("btn_hello") and not dry:
+        notify("🔘 Кнопки керування: «Вимкнути все» (крім холодильника) і «Дозволити знову». Вони є в кожному сповіщенні.")
+        state["btn_hello"] = True
     phase = "CUT" if cut else "ALLOW"
     print(f"[{now.isoformat()}] графік: {src}, на сьогодні дані фактичні: {have_today}, режим: {phase}")
     if not have_today:
