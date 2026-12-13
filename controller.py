@@ -216,6 +216,9 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                 print(f"Напруга показує, що світло є з {since:%H:%M} (графік ще каже «відключення») — вважаю, що світло є.")
                 cut = None
                 break
+    if os.environ.get("NTFY_TOPIC", "").strip() and not state.get("ntfy_hello") and not dry:
+        notify("✅ Робот бойлера підключений: сповіщення про вмикання/вимикання працюють")
+        state["ntfy_hello"] = True
     phase = "CUT" if cut else "ALLOW"
     print(f"[{now.isoformat()}] графік: {src}, на сьогодні дані фактичні: {have_today}, режим: {phase}")
     if not have_today:
