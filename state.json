@@ -3,7 +3,7 @@
   "bf9f8c99ac8efc251eii9s": {
    "cut_id": "manual:2026-12-13T16:45:00+02:00",
    "was_on": true,
-   "restored": false
+   "restored": true
   },
   "bf17f801d08495a5644cds": {
    "cut_id": "manual:2026-12-13T16:45:00+02:00",
@@ -19,7 +19,7 @@
   "bf88f44fd2f19e1539nbjh": {
    "cut_id": "manual:2026-12-13T16:45:00+02:00",
    "was_on": false,
-   "restored": false,
+   "restored": true,
    "relay_done": true
   },
   "bf704dab6411e7005ehksz": {
@@ -43,5 +43,5 @@
  },
  "last_log": "2026-12-13T16:10:54.884036+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-13T15:56:26.391683+02:00"
+ "last_restore": "2026-12-13T16:13:28.724662+02:00"
 }
