@@ -1,31 +1,31 @@
 {
  "devices": {
   "bf9f8c99ac8efc251eii9s": {
-   "cut_id": "2026-12-12T23:45:00+02:00",
+   "cut_id": "2026-12-13T04:45:00+02:00",
    "was_on": false,
-   "restored": true
+   "restored": false
   },
   "bf17f801d08495a5644cds": {
-   "cut_id": "2026-12-12T23:45:00+02:00",
+   "cut_id": "2026-12-13T04:45:00+02:00",
    "was_on": false,
-   "restored": true
+   "restored": false
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
-   "cut_id": "2026-12-12T23:45:00+02:00",
+   "cut_id": "2026-12-13T04:45:00+02:00",
    "was_on": false,
-   "restored": true
+   "restored": false
   },
   "bf88f44fd2f19e1539nbjh": {
-   "cut_id": "2026-12-12T23:45:00+02:00",
+   "cut_id": "2026-12-13T04:45:00+02:00",
    "was_on": false,
-   "restored": true
+   "restored": false
   },
   "bf704dab6411e7005ehksz": {
    "relay_done": true,
-   "cut_id": "2026-12-12T23:45:00+02:00",
+   "cut_id": "2026-12-13T04:45:00+02:00",
    "was_on": true,
-   "restored": true
+   "restored": false
   },
   "bfcf8d029ddb643a940bax": {}
  }
