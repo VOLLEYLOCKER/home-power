@@ -1,31 +1,31 @@
 {
  "devices": {
   "bf9f8c99ac8efc251eii9s": {
-   "cut_id": "2026-12-13T22:45:00+02:00",
+   "cut_id": "2026-12-13T23:45:00+02:00",
    "was_on": true,
    "restored": false
   },
   "bf17f801d08495a5644cds": {
-   "cut_id": "2026-12-13T22:45:00+02:00",
+   "cut_id": "2026-12-13T23:45:00+02:00",
    "was_on": true,
    "restored": false,
    "relay_done": true
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
-   "cut_id": "2026-12-13T22:45:00+02:00",
+   "cut_id": "2026-12-13T23:45:00+02:00",
    "was_on": true,
    "restored": false
   },
   "bf88f44fd2f19e1539nbjh": {
-   "cut_id": "2026-12-13T22:45:00+02:00",
+   "cut_id": "2026-12-13T23:45:00+02:00",
    "was_on": false,
    "restored": false,
    "relay_done": true
   },
   "bf704dab6411e7005ehksz": {
    "relay_done": true,
-   "cut_id": "2026-12-13T22:45:00+02:00",
+   "cut_id": "2026-12-13T23:45:00+02:00",
    "was_on": false,
    "restored": false
   },
@@ -43,7 +43,7 @@
   "on_since": "2026-12-13T22:31:21.989761+02:00",
   "no_grid_since": "2026-12-13T22:15:48.844803+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-14T00:05:45.748715+02:00",
+  "last_ev_on": "2026-12-14T00:06:29.714731+02:00",
   "st_cnt": 0,
   "station_since": null
  },
