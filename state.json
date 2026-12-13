@@ -19,7 +19,8 @@
   "bf88f44fd2f19e1539nbjh": {
    "cut_id": "2026-12-13T10:45:00+02:00",
    "was_on": false,
-   "restored": true
+   "restored": true,
+   "relay_done": true
   },
   "bf704dab6411e7005ehksz": {
    "relay_done": true,
