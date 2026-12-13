@@ -268,8 +268,11 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
             if is_on or dev.get("force_off"):
                 ok = cloud.command(did, code, False)
                 print(f"  {name}: вимикаю ({'ok' if ok else 'ПОМИЛКА'})")
-                if is_on:
-                    notify(f"🔴 {name}: ВИМКНЕНО роботом ({'ок' if ok else 'ПОМИЛКА, повторю'})")
+                if is_on and ok:
+                    notify(f"🔴 {name}: ВИМКНЕНО роботом")
+                if is_on and not ok and ds.get("fail_notified") != cid:
+                    notify(f"⚠️ {name}: НЕ ВДАЛОСЯ вимкнути (немає зв'язку з розеткою). Вимкни руками!")
+                    ds["fail_notified"] = cid
                 ds["restored"] = False
         else:
             if ds.get("cut_id") and not ds.get("restored"):
