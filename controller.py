@@ -207,9 +207,13 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     if cut and fa and now < datetime.fromisoformat(fa):
         print(f"Ручний дозвіл до {fa}: графік ігнорую, розетки не вимикаю.")
         cut = None
+    fc = cfg.get("force_cut_until")                 # ручне відключення: світла нема раніше за графік
+    if fc and now < datetime.fromisoformat(fc):
+        print(f"Ручне відключення до {fc}: вимикаю як під час відключення.")
+        cut = ("manual:" + fc, datetime.fromisoformat(fc))
     sts = {d["id"]: cloud.status(d["id"]) for d in cfg["devices"]}
     g = grid_update(state, sts, cfg, now)
-    if cut and g.get("on_since"):
+    if cut and g.get("on_since") and not str(cut[0]).startswith("manual:"):
         since = datetime.fromisoformat(g["on_since"])
         for so, eo in outages:
             if so <= now < eo and since >= so and now - since >= on_a:
