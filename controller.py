@@ -149,7 +149,9 @@ def grid_update(state, sts, cfg, now):
     lo, hi = cfg.get("station_band", [217.0, 221.0])
     ref = cfg.get("grid_ref_id")
     g = state.setdefault("grid", {"volt": {}, "on_since": None})
-    ev_on = ev_off = False
+    ev_off = False
+    n_out = 0
+    ref_out = False
     for did, st in sts.items():
         v = (st or {}).get("cur_voltage")
         if v is None:
@@ -161,13 +163,22 @@ def grid_update(state, sts, cfg, now):
         if did != ref and not changed:
             continue
         if v < lo or v > hi:
-            ev_on = True
+            n_out += 1
+            ref_out = ref_out or did == ref
         elif changed or did == ref:
             ev_off = ev_off or changed
+    # «світло є» лише якщо поза смугою холодильник АБО щонайменше дві розетки одразу (одна — випадковість)
+    ev_on = ref_out or n_out >= 2
+    if ev_on:
+        g["last_ev_on"] = now.isoformat()
     if ev_off and not ev_on:
         g["on_since"] = None
     elif ev_on and not g.get("on_since"):
         g["on_since"] = now.isoformat()
+    # застаріле свідчення (давно не підтверджене) скидаємо
+    le = g.get("last_ev_on")
+    if g.get("on_since") and (not le or now - datetime.fromisoformat(le) > timedelta(minutes=20)):
+        g["on_since"] = None
     return g
 
 
