@@ -3,7 +3,7 @@
   "bf9f8c99ac8efc251eii9s": {
    "cut_id": "2026-12-13T10:45:00+02:00",
    "was_on": true,
-   "restored": false
+   "restored": true
   },
   "bf17f801d08495a5644cds": {
    "cut_id": "2026-12-13T10:45:00+02:00",
@@ -25,7 +25,7 @@
    "relay_done": true,
    "cut_id": "2026-12-13T10:45:00+02:00",
    "was_on": true,
-   "restored": false
+   "restored": true
   },
   "bfcf8d029ddb643a940bax": {}
  },
@@ -40,7 +40,7 @@
   },
   "on_since": "2026-12-13T15:27:22.969271+02:00"
  },
- "last_log": "2026-12-13T15:40:44.719754+02:00",
+ "last_log": "2026-12-13T15:45:48.122410+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-13T14:22:28.140429+02:00"
+ "last_restore": "2026-12-13T15:45:48.122410+02:00"
 }
