@@ -50,5 +50,7 @@
  "last_log": "2026-12-13T22:25:35.778625+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-13T22:17:26.170585+02:00",
- "vcut": null
+ "vcut": null,
+ "cmd_seen": [],
+ "btn_hello": true
 }
