@@ -182,10 +182,17 @@ def grid_update(state, sts, cfg, now):
     if ev_on:
         g["last_ev_on"] = now.isoformat()
         g["no_grid"] = False
+        g["st_cnt"] = 0
+        g["station_since"] = None
     elif ev_station:
-        if not g.get("no_grid"):
-            g["no_grid_since"] = now.isoformat()
-        g["no_grid"] = True
+        if not g.get("station_since"):
+            g["station_since"] = now.isoformat()
+            g["st_cnt"] = 0
+        g["st_cnt"] = g.get("st_cnt", 0) + 1
+        # «світла нема» лише коли ознаки станції повторились у кількох звітах і тривають >= 3 хв (одне показання — випадковість)
+        if g["st_cnt"] >= 2 and now - datetime.fromisoformat(g["station_since"]) >= timedelta(minutes=3) and not g.get("no_grid"):
+            g["no_grid_since"] = g["station_since"]
+            g["no_grid"] = True
     if ev_off and not ev_on:
         g["on_since"] = None
     elif ev_on and not g.get("on_since"):
@@ -247,7 +254,11 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                 cut = None
                 break
     # друга перевірка: за графіком світло є, а напруга каже «станція» -> світла нема, бойлери не працюють
-    if cut is None and not (fc and now < datetime.fromisoformat(fc)):
+    fa_on = bool(fa and now < datetime.fromisoformat(fa))
+    if fa_on:
+        state["vcut"] = None
+        g["no_grid"] = False
+    if cut is None and not fa_on and not (fc and now < datetime.fromisoformat(fc)):
         if g.get("no_grid"):
             state["vcut"] = g.get("no_grid_since") or now.isoformat()
         if state.get("vcut"):
