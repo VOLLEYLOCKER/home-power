@@ -143,6 +143,34 @@ class DryCloud:
         return True
 
 
+def grid_update(state, sts, cfg, now):
+    """Напруга як «датчик мережі»: станція тримає 217–221 В, мережа — майже завжди поза цією смугою.
+    Свіжими вважаємо показання холодильника (завжди під навантаженням) і ті розетки, чия напруга змінилась."""
+    lo, hi = cfg.get("station_band", [217.0, 221.0])
+    ref = cfg.get("grid_ref_id")
+    g = state.setdefault("grid", {"volt": {}, "on_since": None})
+    ev_on = ev_off = False
+    for did, st in sts.items():
+        v = (st or {}).get("cur_voltage")
+        if v is None:
+            continue
+        v = v / 10
+        prev = g["volt"].get(did)
+        g["volt"][did] = v
+        changed = prev is not None and v != prev
+        if did != ref and not changed:
+            continue
+        if v < lo or v > hi:
+            ev_on = True
+        elif changed or did == ref:
+            ev_off = ev_off or changed
+    if ev_off and not ev_on:
+        g["on_since"] = None
+    elif ev_on and not g.get("on_since"):
+        g["on_since"] = now.isoformat()
+    return g
+
+
 def switch_code(status):
     for c in ("switch_1", "switch"):
         if c in status:
@@ -168,6 +196,15 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     if cut and fa and now < datetime.fromisoformat(fa):
         print(f"Ручний дозвіл до {fa}: графік ігнорую, розетки не вимикаю.")
         cut = None
+    sts = {d["id"]: cloud.status(d["id"]) for d in cfg["devices"]}
+    g = grid_update(state, sts, cfg, now)
+    if cut and g.get("on_since"):
+        since = datetime.fromisoformat(g["on_since"])
+        for so, eo in outages:
+            if so <= now < eo and since >= so and now - since >= on_a:
+                print(f"Напруга показує, що світло є з {since:%H:%M} (графік ще каже «відключення») — вважаю, що світло є.")
+                cut = None
+                break
     phase = "CUT" if cut else "ALLOW"
     print(f"[{now.isoformat()}] графік: {src}, на сьогодні дані фактичні: {have_today}, режим: {phase}")
     if not have_today:
@@ -178,7 +215,7 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     for dev in cfg["devices"]:
         did, name, controlled = dev["id"], dev["name"], dev.get("control", False)
         ds = state["devices"].setdefault(did, {})
-        st = cloud.status(did)
+        st = sts[did]
         if st is None:
             rows.append([now.isoformat(), did, name, "offline", "", "", "", ""])
             summary.append(f"{name}: НЕ НА ЗВ'ЯЗКУ")
@@ -210,27 +247,34 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
             if is_on:
                 ok = cloud.command(did, code, False)
                 print(f"  {name}: вимикаю ({'ok' if ok else 'ПОМИЛКА'})")
+                ds["restored"] = False
         else:
             if ds.get("cut_id") and not ds.get("restored"):
                 if (ds.get("was_on") or dev.get("auto_on")) and not is_on:
-                    if restored_now >= per_run:
+                    lr = state.get("last_restore")
+                    gap = timedelta(minutes=cfg.get("restore_gap_min", 0))
+                    if restored_now >= per_run or (lr and now - datetime.fromisoformat(lr) < gap):
                         continue                       # наступним запуском
                     restored_now += 1
                     ok = cloud.command(did, code, True)
                     print(f"  {name}: вмикаю після відключення ({'ok' if ok else 'ПОМИЛКА'})")
                     if ok:
                         ds["restored"] = True
+                        state["last_restore"] = now.isoformat()
                 else:
                     ds["restored"] = True
 
     # лог навантаження
     log_path = os.path.join(state_dir, "load_log.csv")
-    new = not os.path.exists(log_path)
-    with open(log_path, "a", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        if new:
-            w.writerow(["time", "device_id", "name", "switch", "power_w", "voltage_v", "current_ma", "energy_kwh"])
-        w.writerows(rows)
+    ll = state.get("last_log")
+    if not ll or now - datetime.fromisoformat(ll) >= timedelta(seconds=cfg.get("log_every_sec", 240)):
+        new = not os.path.exists(log_path)
+        with open(log_path, "a", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            if new:
+                w.writerow(["time", "device_id", "name", "switch", "power_w", "voltage_v", "current_ma", "energy_kwh"])
+            w.writerows(rows)
+        state["last_log"] = now.isoformat()
     with open(state_path, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=1)
     line = f"{now.astimezone(KYIV):%H:%M} {phase} | " + "; ".join(summary)
