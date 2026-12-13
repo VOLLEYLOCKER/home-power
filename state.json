@@ -15,7 +15,7 @@
    "relay_done": true,
    "cut_id": "2026-12-13T16:45:00+02:00",
    "was_on": true,
-   "restored": false
+   "restored": true
   },
   "bf88f44fd2f19e1539nbjh": {
    "cut_id": "2026-12-13T16:45:00+02:00",
@@ -43,12 +43,12 @@
   "on_since": "2026-12-13T20:40:46.539984+02:00",
   "no_grid_since": "2026-12-13T20:31:27.492068+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-13T21:50:47.645484+02:00",
+  "last_ev_on": "2026-12-13T21:51:24.620130+02:00",
   "st_cnt": 0,
   "station_since": null
  },
  "last_log": "2026-12-13T21:50:47.645484+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-13T21:45:48.141505+02:00",
+ "last_restore": "2026-12-13T21:51:24.620130+02:00",
  "vcut": null
 }
