@@ -246,7 +246,8 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
         cut = ("manual:" + fc, datetime.fromisoformat(fc))
     sts = {d["id"]: cloud.status(d["id"]) for d in cfg["devices"]}
     g = grid_update(state, sts, cfg, now)
-    if cut and g.get("on_since") and not str(cut[0]).startswith("manual:"):
+    use_v = cfg.get("use_voltage", True)           # false = рішення лише за графіком
+    if use_v and cut and g.get("on_since") and not str(cut[0]).startswith("manual:"):
         since = datetime.fromisoformat(g["on_since"])
         for so, eo in outages:
             if so <= now < eo and since >= so and now - since >= on_a:
@@ -255,10 +256,10 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                 break
     # друга перевірка: за графіком світло є, а напруга каже «станція» -> світла нема, бойлери не працюють
     fa_on = bool(fa and now < datetime.fromisoformat(fa))
-    if fa_on:
+    if fa_on or not use_v:
         state["vcut"] = None
         g["no_grid"] = False
-    if cut is None and not fa_on and not (fc and now < datetime.fromisoformat(fc)):
+    if use_v and cut is None and not fa_on and not (fc and now < datetime.fromisoformat(fc)):
         if g.get("no_grid"):
             state["vcut"] = g.get("no_grid_since") or now.isoformat()
         if state.get("vcut"):

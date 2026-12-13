@@ -42,7 +42,6 @@
       "control": false
     }
   ],
-  "force_allow_until": "2026-12-13T21:30:00+02:00",
   "grid_ref_id": "bfcf8d029ddb643a940bax",
   "station_band": [
     217.0,
@@ -59,5 +58,6 @@
   "grid_ignore": [
     "bf8298e71c215b7391sbr3",
     "bf704dab6411e7005ehksz"
-  ]
+  ],
+  "use_voltage": false
 }
