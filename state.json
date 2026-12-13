@@ -8,7 +8,7 @@
   "bf17f801d08495a5644cds": {
    "cut_id": "manual:2026-12-13T16:45:00+02:00",
    "was_on": true,
-   "restored": false
+   "restored": true
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
@@ -43,5 +43,5 @@
  },
  "last_log": "2026-12-13T16:15:49.124639+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-13T16:13:28.724662+02:00"
+ "last_restore": "2026-12-13T16:18:35.606916+02:00"
 }
