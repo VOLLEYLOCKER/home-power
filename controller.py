@@ -219,6 +219,9 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
         if st is None:
             rows.append([now.isoformat(), did, name, "offline", "", "", "", ""])
             summary.append(f"{name}: НЕ НА ЗВ'ЯЗКУ")
+            if cut and controlled and dev.get("force_off"):
+                ok = cloud.command(did, "switch_1", False)
+                print(f"  {name}: офлайн, але шлю вимкнення ({'ok' if ok else 'ПОМИЛКА'})")
             continue
         code = switch_code(st)
         is_on = bool(st.get(code)) if code else None
@@ -244,7 +247,7 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
             cid = cut[0]
             if ds.get("cut_id") != cid:           # нове вікно відключення
                 ds.update(cut_id=cid, was_on=bool(is_on or dev.get("auto_on")), restored=False)
-            if is_on:
+            if is_on or dev.get("force_off"):
                 ok = cloud.command(did, code, False)
                 print(f"  {name}: вимикаю ({'ok' if ok else 'ПОМИЛКА'})")
                 ds["restored"] = False
