@@ -151,6 +151,8 @@ def grid_update(state, sts, cfg, now):
     g = state.setdefault("grid", {"volt": {}, "on_since": None})
     ev_off = False
     n_out = 0
+    n_in_changed = 0
+    ref_in_changed = False
     ref_out = False
     for did, st in sts.items():
         v = (st or {}).get("cur_voltage")
@@ -167,10 +169,20 @@ def grid_update(state, sts, cfg, now):
             ref_out = ref_out or did == ref
         elif changed or did == ref:
             ev_off = ev_off or changed
+            if changed:
+                n_in_changed += 1
+                ref_in_changed = ref_in_changed or did == ref
+    # «світла нема» (станція): у смузі змінилась напруга холодильника або щонайменше двох розеток
+    ev_station = ref_in_changed or n_in_changed >= 2
     # «світло є» лише якщо поза смугою холодильник АБО щонайменше дві розетки одразу (одна — випадковість)
     ev_on = ref_out or n_out >= 2
     if ev_on:
         g["last_ev_on"] = now.isoformat()
+        g["no_grid"] = False
+    elif ev_station:
+        if not g.get("no_grid"):
+            g["no_grid_since"] = now.isoformat()
+        g["no_grid"] = True
     if ev_off and not ev_on:
         g["on_since"] = None
     elif ev_on and not g.get("on_since"):
@@ -231,6 +243,17 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                 print(f"Напруга показує, що світло є з {since:%H:%M} (графік ще каже «відключення») — вважаю, що світло є.")
                 cut = None
                 break
+    # друга перевірка: за графіком світло є, а напруга каже «станція» -> світла нема, бойлери не працюють
+    if cut is None and not (fc and now < datetime.fromisoformat(fc)):
+        if g.get("no_grid"):
+            state["vcut"] = g.get("no_grid_since") or now.isoformat()
+        if state.get("vcut"):
+            since_ok = datetime.fromisoformat(g["on_since"]) if g.get("on_since") else None
+            if g.get("no_grid") or not since_ok or now - since_ok < on_a:
+                print(f"Напруга каже, що світла нема (з {state['vcut'][11:16]}) — вимикаю попри графік.")
+                cut = ("volt:" + state["vcut"], now)
+            else:
+                state["vcut"] = None
     if os.environ.get("NTFY_TOPIC", "").strip() and not state.get("ntfy_hello") and not dry:
         notify("✅ Робот бойлера підключений: сповіщення про вмикання/вимикання працюють")
         state["ntfy_hello"] = True
