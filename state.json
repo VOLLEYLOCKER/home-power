@@ -14,7 +14,7 @@
    "relay_done": true,
    "cut_id": "manual:2026-12-13T16:45:00+02:00",
    "was_on": true,
-   "restored": false
+   "restored": true
   },
   "bf88f44fd2f19e1539nbjh": {
    "cut_id": "manual:2026-12-13T16:45:00+02:00",
@@ -43,5 +43,5 @@
  },
  "last_log": "2026-12-13T16:20:51.563289+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-13T16:18:35.606916+02:00"
+ "last_restore": "2026-12-13T16:24:28.026276+02:00"
 }
