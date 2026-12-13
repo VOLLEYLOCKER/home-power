@@ -3,12 +3,12 @@
   "bf9f8c99ac8efc251eii9s": {
    "cut_id": "manual:2026-12-13T21:45:00+02:00",
    "was_on": true,
-   "restored": false
+   "restored": true
   },
   "bf17f801d08495a5644cds": {
    "cut_id": "manual:2026-12-13T21:45:00+02:00",
    "was_on": true,
-   "restored": false,
+   "restored": true,
    "relay_done": true
   },
   "bf8298e71c215b7391sbr3": {
@@ -20,14 +20,14 @@
   "bf88f44fd2f19e1539nbjh": {
    "cut_id": "manual:2026-12-13T21:45:00+02:00",
    "was_on": false,
-   "restored": false,
+   "restored": true,
    "relay_done": true
   },
   "bf704dab6411e7005ehksz": {
    "relay_done": true,
    "cut_id": "manual:2026-12-13T21:45:00+02:00",
    "was_on": false,
-   "restored": false
+   "restored": true
   },
   "bfcf8d029ddb643a940bax": {}
  },
@@ -43,9 +43,9 @@
   "on_since": "2026-12-13T18:58:37.039450+02:00",
   "no_grid_since": "2026-12-13T18:33:26.666978+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-13T19:21:29.878565+02:00"
+  "last_ev_on": "2026-12-13T19:22:28.877594+02:00"
  },
  "last_log": "2026-12-13T19:20:55.724724+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-13T18:28:25.913691+02:00"
+ "last_restore": "2026-12-13T19:22:28.877594+02:00"
 }
