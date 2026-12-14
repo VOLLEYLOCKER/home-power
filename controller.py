@@ -386,14 +386,28 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                         if ds.get("cd_target") != tgt.isoformat():
                             ds["cd_target"] = tgt.isoformat()
                             notify(f"⏰ {name}: розетка сама ввімкнеться о {tgt.strftime('%H:%M')}", buttons=False)
-                        ds["cd_pending"] = True
+                        ds["cd_pending"], ds["cd_kind"] = True, "on"
                     else:
                         print(f"  {name}: countdown НЕ встановлено")
         else:
-            if ds.get("cd_pending") and is_on:      # увімкнена — скасувати відлік, щоб потім не вимкнулась
+            if ds.get("cd_pending") and ds.get("cd_kind", "on") == "on" and is_on:   # увімкнена — скасувати відлік вмикання
                 if cloud.command(did, "countdown_1", 0):
                     ds["cd_pending"] = False
                     ds["cd_target"] = None
+            if dev.get("auto_on"):
+                # «будильник на вимкнення» в розетці: сама вимкнеться за off_before_min до наступного відключення
+                nxt = [s0 - off_b for s0, e0 in outages if s0 - off_b > now]
+                if is_on and nxt:
+                    tgt = min(nxt)
+                    secs = int((tgt - now).total_seconds())
+                    if 0 < secs <= 86400 and cloud.command(did, "countdown_1", secs):
+                        if ds.get("cd_target") != tgt.isoformat():
+                            ds["cd_target"] = tgt.isoformat()
+                            notify(f"⏰ {name}: розетка сама вимкнеться о {tgt.strftime('%d.%m %H:%M')}", buttons=False)
+                        ds["cd_pending"], ds["cd_kind"] = True, "off"
+                elif not is_on and ds.get("cd_pending") and ds.get("cd_kind") == "off":
+                    if cloud.command(did, "countdown_1", 0):     # вимкнули руками — скасувати, щоб не ввімкнулась сама
+                        ds["cd_pending"], ds["cd_target"] = False, None
             if ds.get("cut_id") and not ds.get("restored"):
                 if ds.get("was_on") or dev.get("auto_on"):
                     # вмикаємо й ПЕРЕВІРЯЄМО: команда могла загубитись (слабкий Wi-Fi), тому повторюємо, поки хмара не покаже «вкл»
