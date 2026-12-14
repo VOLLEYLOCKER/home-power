@@ -16,7 +16,9 @@
    "restored": false,
    "relay_done": true,
    "cd_target": null,
-   "cd_pending": false
+   "cd_pending": false,
+   "tries": 1,
+   "last_try": "2026-12-14T13:51:22.690340+02:00"
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
@@ -52,13 +54,13 @@
   "on_since": "2026-12-14T13:35:38.281485+02:00",
   "no_grid_since": "2026-12-14T12:14:29.190903+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-14T13:50:52.343823+02:00",
+  "last_ev_on": "2026-12-14T13:51:22.690340+02:00",
   "st_cnt": 0,
   "station_since": null
  },
  "last_log": "2026-12-14T13:50:52.343823+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-14T13:45:52.478239+02:00",
+ "last_restore": "2026-12-14T13:51:22.690340+02:00",
  "vcut": null,
  "cmd_seen": [],
  "btn_hello": true,
