@@ -13,7 +13,7 @@
   "bf17f801d08495a5644cds": {
    "cut_id": "2026-12-14T15:45:00+02:00",
    "was_on": true,
-   "restored": false,
+   "restored": true,
    "relay_done": true,
    "cd_target": null,
    "cd_pending": false,
@@ -60,11 +60,11 @@
   "on_since": "2026-12-14T18:47:25.749906+02:00",
   "no_grid_since": "2026-12-14T16:01:30.889851+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-14T19:14:26.013661+02:00",
+  "last_ev_on": "2026-12-14T19:15:50.127742+02:00",
   "st_cnt": 0,
   "station_since": null
  },
- "last_log": "2026-12-14T19:10:50.452188+02:00",
+ "last_log": "2026-12-14T19:15:50.127742+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-14T19:12:30.587094+02:00",
  "vcut": null,
