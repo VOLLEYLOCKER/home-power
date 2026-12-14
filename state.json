@@ -25,8 +25,8 @@
    "cut_id": "2026-12-14T15:45:00+02:00",
    "was_on": true,
    "restored": true,
-   "cd_target": "2026-12-14T19:17:00+02:00",
-   "cd_pending": true,
+   "cd_target": null,
+   "cd_pending": false,
    "tries": 8,
    "last_try": "2026-12-14T19:35:39.279641+02:00"
   },
