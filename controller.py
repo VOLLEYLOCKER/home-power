@@ -364,7 +364,7 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
         if cut:
             cid = cut[0]
             if ds.get("cut_id") != cid:           # нове вікно відключення
-                ds.update(cut_id=cid, was_on=bool(is_on or dev.get("auto_on")), restored=False)
+                ds.update(cut_id=cid, was_on=bool(is_on or dev.get("auto_on")), restored=False, tries=0, last_try=None)
             if is_on or dev.get("force_off"):
                 ok = cloud.command(did, code, False)
                 print(f"  {name}: вимикаю ({'ok' if ok else 'ПОМИЛКА'})")
@@ -376,17 +376,31 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                 ds["restored"] = False
         else:
             if ds.get("cut_id") and not ds.get("restored"):
-                if (ds.get("was_on") or dev.get("auto_on")) and not is_on:
-                    lr = state.get("last_restore")
-                    gap = timedelta(minutes=cfg.get("restore_gap_min", 0))
-                    if restored_now >= per_run or (lr and now - datetime.fromisoformat(lr) < gap):
-                        continue                       # наступним запуском
-                    restored_now += 1
-                    ok = cloud.command(did, code, True)
-                    print(f"  {name}: вмикаю після відключення ({'ok' if ok else 'ПОМИЛКА'})")
-                    if ok:
-                        ds["restored"] = True
+                if ds.get("was_on") or dev.get("auto_on"):
+                    # вмикаємо й ПЕРЕВІРЯЄМО: команда могла загубитись (слабкий Wi-Fi), тому повторюємо, поки хмара не покаже «вкл»
+                    first = not ds.get("tries")
+                    lt = ds.get("last_try")
+                    if not first and lt and now - datetime.fromisoformat(lt) < timedelta(minutes=2):
+                        continue
+                    if first:
+                        lr = state.get("last_restore")
+                        gap = timedelta(minutes=cfg.get("restore_gap_min", 0))
+                        if restored_now >= per_run or (lr and now - datetime.fromisoformat(lr) < gap):
+                            continue                   # наступним запуском
+                        restored_now += 1
                         state["last_restore"] = now.isoformat()
+                    elif is_on and ds.get("tries", 0) >= 1:
+                        ds["restored"] = True          # підтверджено: хмара показує «вкл»
+                        continue
+                    if ds.get("tries", 0) >= 8:
+                        ds["restored"] = True
+                        notify(f"⚠️ {name}: НЕ ВДАЛОСЯ увімкнути після 8 спроб (немає зв'язку з розеткою)")
+                        continue
+                    ds["tries"] = ds.get("tries", 0) + 1
+                    ds["last_try"] = now.isoformat()
+                    ok = cloud.command(did, code, True)
+                    print(f"  {name}: вмикаю після відключення, спроба {ds['tries']} ({'ok' if ok else 'ПОМИЛКА'})")
+                    if first and ok:
                         notify(f"🟢 {name}: УВІМКНЕНО роботом після світла")
                 else:
                     ds["restored"] = True
