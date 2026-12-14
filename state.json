@@ -27,8 +27,8 @@
    "restored": false,
    "cd_target": "2026-12-14T19:17:00+02:00",
    "cd_pending": true,
-   "tries": 7,
-   "last_try": "2026-12-14T19:33:24.842882+02:00"
+   "tries": 8,
+   "last_try": "2026-12-14T19:35:39.279641+02:00"
   },
   "bf88f44fd2f19e1539nbjh": {
    "cut_id": "2026-12-14T15:45:00+02:00",
@@ -64,7 +64,7 @@
   "st_cnt": 0,
   "station_since": null
  },
- "last_log": "2026-12-14T19:31:13.963569+02:00",
+ "last_log": "2026-12-14T19:35:39.279641+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-14T19:23:20.514307+02:00",
  "vcut": null,
