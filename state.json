@@ -55,14 +55,14 @@
    "bf8298e71c215b7391sbr3": 218.4,
    "bf88f44fd2f19e1539nbjh": 216.1,
    "bf704dab6411e7005ehksz": 223.1,
-   "bfcf8d029ddb643a940bax": 219.2
+   "bfcf8d029ddb643a940bax": 220.0
   },
-  "on_since": "2026-12-14T21:38:26.609341+02:00",
+  "on_since": null,
   "no_grid_since": "2026-12-14T16:01:30.889851+02:00",
   "no_grid": false,
   "last_ev_on": "2026-12-14T21:38:26.609341+02:00",
-  "st_cnt": 0,
-  "station_since": null
+  "st_cnt": 1,
+  "station_since": "2026-12-14T21:46:28.180291+02:00"
  },
  "last_log": "2026-12-14T21:45:47.908933+02:00",
  "ntfy_hello": true,
