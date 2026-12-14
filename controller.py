@@ -292,6 +292,19 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     pu = state.get("panic_until")
     if pu and now < datetime.fromisoformat(pu):
         cut = ("panic:" + pu, datetime.fromisoformat(pu))
+    if not dry and not state.get("probed2"):
+        try:
+            pr = {}
+            for d in cfg["devices"][:3]:
+                i = d["id"]
+                pr[i] = {"functions": cloud.c.getfunctions(i),
+                         "timer_v2": cloud.c.cloudrequest(f"/v2.0/cloud/timer/device/{i}", action="GET", query={"category": "switch"}),
+                         "timer_v1": cloud.c.cloudrequest(f"/v1.0/devices/{i}/timers", action="GET"),
+                         "countdown": cloud.c.cloudrequest(f"/v2.0/cloud/thing/{i}/shadow/properties", action="GET")}
+            json.dump(pr, open(os.path.join(state_dir, "probe.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        except Exception as e:
+            json.dump({"err": repr(e)}, open(os.path.join(state_dir, "probe.json"), "w"))
+        state["probed2"] = True
     sts = {d["id"]: cloud.status(d["id"]) for d in cfg["devices"]}
     g = grid_update(state, sts, cfg, now)
     use_v = cfg.get("use_voltage", True)           # false = рішення лише за графіком
