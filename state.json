@@ -24,7 +24,7 @@
    "relay_done": true,
    "cut_id": "2026-12-14T15:45:00+02:00",
    "was_on": true,
-   "restored": false,
+   "restored": true,
    "cd_target": "2026-12-14T19:17:00+02:00",
    "cd_pending": true,
    "tries": 8,
