@@ -3,7 +3,7 @@
   "bf9f8c99ac8efc251eii9s": {
    "cut_id": "2026-12-14T06:45:00+02:00",
    "was_on": true,
-   "restored": false,
+   "restored": true,
    "relay_done": true,
    "cd_target": null,
    "cd_pending": false,
@@ -52,7 +52,7 @@
   "on_since": "2026-12-14T13:35:38.281485+02:00",
   "no_grid_since": "2026-12-14T12:14:29.190903+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-14T13:47:23.744434+02:00",
+  "last_ev_on": "2026-12-14T13:48:30.021530+02:00",
   "st_cnt": 0,
   "station_since": null
  },
