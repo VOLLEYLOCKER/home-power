@@ -1,0 +1,623 @@
+{
+ "bf9f8c99ac8efc251eii9s": {
+  "functions": {
+   "result": {
+    "category": "cz",
+    "functions": [
+     {
+      "code": "switch_1",
+      "desc": "switch 1",
+      "name": "switch 1",
+      "type": "Boolean",
+      "values": "{}"
+     },
+     {
+      "code": "countdown_1",
+      "desc": "countdown 1",
+      "name": "countdown 1",
+      "type": "Integer",
+      "values": "{\"unit\":\"s\",\"min\":0,\"max\":86400,\"scale\":0,\"step\":1}"
+     },
+     {
+      "code": "relay_status",
+      "desc": "relay status",
+      "name": "relay status",
+      "type": "Enum",
+      "values": "{\"range\":[\"power_off\",\"power_on\",\"last\"]}"
+     },
+     {
+      "code": "cycle_time",
+      "desc": "cycle time",
+      "name": "cycle time",
+      "type": "String",
+      "values": "{}"
+     },
+     {
+      "code": "random_time",
+      "desc": "random time",
+      "name": "random time",
+      "type": "String",
+      "values": "{}"
+     }
+    ]
+   },
+   "success": true,
+   "t": 1797235406536,
+   "tid": "d73a4aa4f79411f18e23de696c794267"
+  },
+  "timer_v2": {
+   "code": 28841101,
+   "msg": "No permissions. This API is not subscribed.",
+   "success": false,
+   "t": 1797235406953,
+   "tid": "d795a32bf79411f18e23de696c794267"
+  },
+  "timer_v1": {
+   "code": 28841101,
+   "msg": "No permissions. This API is not subscribed.",
+   "success": false,
+   "t": 1797235407338,
+   "tid": "d7d003a8f79411f1860932c62e231cc4"
+  },
+  "countdown": {
+   "result": {
+    "properties": [
+     {
+      "code": "switch_1",
+      "custom_name": "",
+      "dp_id": 1,
+      "time": 1797235358610,
+      "type": "bool",
+      "value": false
+     },
+     {
+      "code": "countdown_1",
+      "custom_name": "",
+      "dp_id": 9,
+      "time": 1797171055392,
+      "type": "value",
+      "value": 0
+     },
+     {
+      "code": "add_ele",
+      "custom_name": "",
+      "dp_id": 17,
+      "time": 1797199140000,
+      "type": "value",
+      "value": 2
+     },
+     {
+      "code": "cur_current",
+      "custom_name": "",
+      "dp_id": 18,
+      "time": 1797196775146,
+      "type": "value",
+      "value": 0
+     },
+     {
+      "code": "cur_power",
+      "custom_name": "",
+      "dp_id": 19,
+      "time": 1797196775146,
+      "type": "value",
+      "value": 0
+     },
+     {
+      "code": "cur_voltage",
+      "custom_name": "",
+      "dp_id": 20,
+      "time": 1797225820667,
+      "type": "value",
+      "value": 2240
+     },
+     {
+      "code": "test_bit",
+      "custom_name": "",
+      "dp_id": 21,
+      "time": 1797171055527,
+      "type": "value",
+      "value": 1
+     },
+     {
+      "code": "voltage_coe",
+      "custom_name": "",
+      "dp_id": 22,
+      "time": 1797171055527,
+      "type": "value",
+      "value": 560
+     },
+     {
+      "code": "electric_coe",
+      "custom_name": "",
+      "dp_id": 23,
+      "time": 1797171055527,
+      "type": "value",
+      "value": 25450
+     },
+     {
+      "code": "power_coe",
+      "custom_name": "",
+      "dp_id": 24,
+      "time": 1797171055527,
+      "type": "value",
+      "value": 14402
+     },
+     {
+      "code": "electricity_coe",
+      "custom_name": "",
+      "dp_id": 25,
+      "time": 1797171055527,
+      "type": "value",
+      "value": 2890
+     },
+     {
+      "code": "fault",
+      "custom_name": "",
+      "dp_id": 26,
+      "time": 1797171055407,
+      "type": "bitmap",
+      "value": 0
+     },
+     {
+      "code": "relay_status",
+      "custom_name": "",
+      "dp_id": 38,
+      "time": 1797171055420,
+      "type": "enum",
+      "value": "off"
+     },
+     {
+      "code": "cycle_time",
+      "custom_name": "",
+      "dp_id": 41,
+      "time": 1797171055450,
+      "type": "string",
+      "value": ""
+     },
+     {
+      "code": "random_time",
+      "custom_name": "",
+      "dp_id": 42,
+      "time": 1797171055444,
+      "type": "string",
+      "value": ""
+     },
+     {
+      "code": "switch_overcharge",
+      "custom_name": "",
+      "dp_id": 46,
+      "time": 1797171055411,
+      "type": "bool",
+      "value": false
+     }
+    ]
+   },
+   "success": true,
+   "t": 1797235407753,
+   "tid": "d80eb9a5f79411f1860932c62e231cc4"
+  }
+ },
+ "bf17f801d08495a5644cds": {
+  "functions": {
+   "result": {
+    "category": "cz",
+    "functions": [
+     {
+      "code": "switch_1",
+      "desc": "switch 1",
+      "name": "switch 1",
+      "type": "Boolean",
+      "values": "{}"
+     },
+     {
+      "code": "countdown_1",
+      "desc": "countdown 1",
+      "name": "countdown 1",
+      "type": "Integer",
+      "values": "{\"unit\":\"s\",\"min\":0,\"max\":86400,\"scale\":0,\"step\":1}"
+     },
+     {
+      "code": "relay_status",
+      "desc": "relay status",
+      "name": "relay status",
+      "type": "Enum",
+      "values": "{\"range\":[\"power_off\",\"power_on\",\"last\"]}"
+     },
+     {
+      "code": "light_mode",
+      "desc": "light mode",
+      "name": "light mode",
+      "type": "Enum",
+      "values": "{\"range\":[\"relay\",\"pos\",\"none\"]}"
+     },
+     {
+      "code": "child_lock",
+      "desc": "child lock",
+      "name": "child lock",
+      "type": "Boolean",
+      "values": "{}"
+     },
+     {
+      "code": "cycle_time",
+      "desc": "cycle time",
+      "name": "cycle time",
+      "type": "String",
+      "values": "{}"
+     },
+     {
+      "code": "random_time",
+      "desc": "random time",
+      "name": "random time",
+      "type": "String",
+      "values": "{}"
+     },
+     {
+      "code": "switch_inching",
+      "desc": "switch inching",
+      "name": "switch inching",
+      "type": "String",
+      "values": "{}"
+     },
+     {
+      "code": "overcharge_switch",
+      "desc": "overcharge switch",
+      "name": "overcharge switch",
+      "type": "Boolean",
+      "values": "{}"
+     }
+    ]
+   },
+   "success": true,
+   "t": 1797235408159,
+   "tid": "d84c55c3f79411f1860932c62e231cc4"
+  },
+  "timer_v2": {
+   "code": 28841101,
+   "msg": "No permissions. This API is not subscribed.",
+   "success": false,
+   "t": 1797235408562,
+   "tid": "d88bc7eaf79411f1860932c62e231cc4"
+  },
+  "timer_v1": {
+   "code": 28841101,
+   "msg": "No permissions. This API is not subscribed.",
+   "success": false,
+   "t": 1797235408960,
+   "tid": "d8c7a961f79411f1860932c62e231cc4"
+  },
+  "countdown": {
+   "result": {
+    "properties": [
+     {
+      "code": "switch_1",
+      "custom_name": "",
+      "dp_id": 1,
+      "time": 1797235358906,
+      "type": "bool",
+      "value": false
+     },
+     {
+      "code": "countdown_1",
+      "custom_name": "",
+      "dp_id": 9,
+      "time": 1797225841633,
+      "type": "value",
+      "value": 0
+     },
+     {
+      "code": "add_ele",
+      "custom_name": "",
+      "dp_id": 17,
+      "time": 1797186574000,
+      "type": "value",
+      "value": 1
+     },
+     {
+      "code": "cur_current",
+      "custom_name": "",
+      "dp_id": 18,
+      "time": 1797225841638,
+      "type": "value",
+      "value": 0
+     },
+     {
+      "code": "cur_power",
+      "custom_name": "",
+      "dp_id": 19,
+      "time": 1797225841638,
+      "type": "value",
+      "value": 0
+     },
+     {
+      "code": "cur_voltage",
+      "custom_name": "",
+      "dp_id": 20,
+      "time": 1797233625429,
+      "type": "value",
+      "value": 2180
+     },
+     {
+      "code": "test_bit",
+      "custom_name": "",
+      "dp_id": 21,
+      "time": 1797225841701,
+      "type": "value",
+      "value": 1
+     },
+     {
+      "code": "voltage_coe",
+      "custom_name": "",
+      "dp_id": 22,
+      "time": 1797225841701,
+      "type": "value",
+      "value": 561
+     },
+     {
+      "code": "electric_coe",
+      "custom_name": "",
+      "dp_id": 23,
+      "time": 1797225841701,
+      "type": "value",
+      "value": 29314
+     },
+     {
+      "code": "power_coe",
+      "custom_name": "",
+      "dp_id": 24,
+      "time": 1797225841701,
+      "type": "value",
+      "value": 15648
+     },
+     {
+      "code": "electricity_coe",
+      "custom_name": "",
+      "dp_id": 25,
+      "time": 1797225841701,
+      "type": "value",
+      "value": 2660
+     },
+     {
+      "code": "fault",
+      "custom_name": "",
+      "dp_id": 26,
+      "time": 1797225841647,
+      "type": "bitmap",
+      "value": 0
+     },
+     {
+      "code": "relay_status",
+      "custom_name": "",
+      "dp_id": 38,
+      "time": 1797225841656,
+      "type": "enum",
+      "value": "off"
+     },
+     {
+      "code": "light_mode",
+      "custom_name": "",
+      "dp_id": 39,
+      "time": 1797225843688,
+      "type": "enum",
+      "value": "relay"
+     },
+     {
+      "code": "child_lock",
+      "custom_name": "",
+      "dp_id": 40,
+      "time": 1797225841667,
+      "type": "bool",
+      "value": false
+     },
+     {
+      "code": "cycle_time",
+      "custom_name": "",
+      "dp_id": 41,
+      "time": 1797225841663,
+      "type": "string",
+      "value": ""
+     },
+     {
+      "code": "random_time",
+      "custom_name": "",
+      "dp_id": 42,
+      "time": 1797225841660,
+      "type": "string",
+      "value": ""
+     },
+     {
+      "code": "switch_inching",
+      "custom_name": "",
+      "dp_id": 43,
+      "time": 1797225841691,
+      "type": "string",
+      "value": ""
+     },
+     {
+      "code": "overcharge_switch",
+      "custom_name": "",
+      "dp_id": 51,
+      "time": 1797225841641,
+      "type": "bool",
+      "value": false
+     }
+    ]
+   },
+   "success": true,
+   "t": 1797235409362,
+   "tid": "d9031ff5f79411f18e23de696c794267"
+  }
+ },
+ "bf8298e71c215b7391sbr3": {
+  "functions": {
+   "result": {
+    "category": "tdq",
+    "functions": [
+     {
+      "code": "switch_1",
+      "desc": "switch 1",
+      "name": "switch 1",
+      "type": "Boolean",
+      "values": "{}"
+     },
+     {
+      "code": "countdown_1",
+      "desc": "countdown 1",
+      "name": "countdown 1",
+      "type": "Integer",
+      "values": "{\"unit\":\"s\",\"min\":0,\"max\":86400,\"scale\":0,\"step\":1}"
+     },
+     {
+      "code": "relay_status",
+      "desc": "relay status",
+      "name": "relay status",
+      "type": "Enum",
+      "values": "{\"range\":[\"0\",\"1\",\"2\"]}"
+     },
+     {
+      "code": "random_time",
+      "desc": "random time",
+      "name": "random time",
+      "type": "String",
+      "values": "{\"maxlen\":255}"
+     },
+     {
+      "code": "cycle_time",
+      "desc": "cycle time",
+      "name": "cycle time",
+      "type": "String",
+      "values": "{\"maxlen\":255}"
+     },
+     {
+      "code": "switch_inching",
+      "desc": "switch inching",
+      "name": "switch inching",
+      "type": "String",
+      "values": "{\"maxlen\":255}"
+     }
+    ]
+   },
+   "success": true,
+   "t": 1797235409777,
+   "tid": "d941be9cf79411f18e0fce3b54eff6e3"
+  },
+  "timer_v2": {
+   "code": 28841101,
+   "msg": "No permissions. This API is not subscribed.",
+   "success": false,
+   "t": 1797235410182,
+   "tid": "d9824fbaf79411f1b0b8ee3a44764268"
+  },
+  "timer_v1": {
+   "code": 28841101,
+   "msg": "No permissions. This API is not subscribed.",
+   "success": false,
+   "t": 1797235410592,
+   "tid": "d9c00a91f79411f18e23de696c794267"
+  },
+  "countdown": {
+   "result": {
+    "properties": [
+     {
+      "code": "switch_1",
+      "custom_name": "",
+      "dp_id": 1,
+      "time": 1797152478272,
+      "type": "bool",
+      "value": false
+     },
+     {
+      "code": "countdown_1",
+      "custom_name": "",
+      "dp_id": 9,
+      "time": 1797152478272,
+      "type": "value",
+      "value": 0
+     },
+     {
+      "code": "add_ele",
+      "custom_name": "",
+      "dp_id": 20,
+      "time": 1797098176000,
+      "type": "value",
+      "value": 301
+     },
+     {
+      "code": "cur_current",
+      "custom_name": "",
+      "dp_id": 21,
+      "time": 1797097779141,
+      "type": "value",
+      "value": 8939
+     },
+     {
+      "code": "cur_power",
+      "custom_name": "",
+      "dp_id": 22,
+      "time": 1797097779141,
+      "type": "value",
+      "value": 17114
+     },
+     {
+      "code": "cur_voltage",
+      "custom_name": "",
+      "dp_id": 23,
+      "time": 1797097779141,
+      "type": "value",
+      "value": 1895
+     },
+     {
+      "code": "test_bit",
+      "custom_name": "",
+      "dp_id": 24,
+      "time": 1797097062812,
+      "type": "value",
+      "value": 1
+     },
+     {
+      "code": "fault",
+      "custom_name": "",
+      "dp_id": 29,
+      "time": 1797097062812,
+      "type": "bitmap",
+      "value": 0
+     },
+     {
+      "code": "relay_status",
+      "custom_name": "",
+      "dp_id": 38,
+      "time": 1797097062812,
+      "type": "enum",
+      "value": "off"
+     },
+     {
+      "code": "random_time",
+      "custom_name": "",
+      "dp_id": 42,
+      "time": 1797097062812,
+      "type": "string",
+      "value": ""
+     },
+     {
+      "code": "cycle_time",
+      "custom_name": "",
+      "dp_id": 43,
+      "time": 1797097062812,
+      "type": "string",
+      "value": ""
+     },
+     {
+      "code": "switch_inching",
+      "custom_name": "",
+      "dp_id": 44,
+      "time": 1797152477493,
+      "type": "string",
+      "value": "AAAC"
+     }
+    ]
+   },
+   "success": true,
+   "t": 1797235411001,
+   "tid": "d9fdb2c6f79411f1b0b8ee3a44764268"
+  }
+ }
+}
