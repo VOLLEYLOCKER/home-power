@@ -62,5 +62,7 @@
     "bf8298e71c215b7391sbr3",
     "bf704dab6411e7005ehksz"
   ],
-  "use_voltage": false
+  "use_voltage": false,
+  "force_allow_from": "2026-12-14T19:07:00+02:00",
+  "force_allow_until": "2026-12-14T22:45:00+02:00"
 }

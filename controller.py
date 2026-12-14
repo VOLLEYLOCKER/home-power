@@ -272,8 +272,11 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     outages, have_today = build_outages(data, cfg["queue"], now)
     off_b, on_a = timedelta(minutes=cfg["off_before_min"]), timedelta(minutes=cfg["on_after_min"])
     cut = current_cut(outages, now, off_b, on_a)
+    ff = cfg.get("force_allow_from")                # світло дали раніше за графік: тримаємо вимкненим до ff (+15 хв), далі дозвіл
+    if cut and ff and now < datetime.fromisoformat(ff) and cfg.get("force_allow_until"):
+        cut = (cut[0], cut[1], datetime.fromisoformat(ff))
     fa = cfg.get("force_allow_until")               # ручний дозвіл: світло є раніше за графік
-    if cut and fa and now < datetime.fromisoformat(fa):
+    if cut and fa and now < datetime.fromisoformat(fa) and not (ff and now < datetime.fromisoformat(ff)):
         print(f"Ручний дозвіл до {fa}: графік ігнорую, розетки не вимикаю.")
         cut = None
     fc = cfg.get("force_cut_until")                 # ручне відключення: світла нема раніше за графік
