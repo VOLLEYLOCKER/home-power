@@ -5,7 +5,7 @@
    "was_on": true,
    "restored": false,
    "relay_done": true,
-   "cd_target": "2026-12-14T22:45:00+02:00",
+   "cd_target": "2026-12-14T19:07:00+02:00",
    "cd_pending": true,
    "tries": 0,
    "last_try": null
@@ -15,7 +15,7 @@
    "was_on": true,
    "restored": false,
    "relay_done": true,
-   "cd_target": "2026-12-14T22:50:00+02:00",
+   "cd_target": "2026-12-14T19:12:00+02:00",
    "cd_pending": true,
    "tries": 0,
    "last_try": null
@@ -25,7 +25,7 @@
    "cut_id": "2026-12-14T15:45:00+02:00",
    "was_on": true,
    "restored": false,
-   "cd_target": "2026-12-14T22:55:00+02:00",
+   "cd_target": "2026-12-14T19:17:00+02:00",
    "cd_pending": true,
    "tries": 0,
    "last_try": null
@@ -55,12 +55,12 @@
    "bf8298e71c215b7391sbr3": 209.8,
    "bf88f44fd2f19e1539nbjh": 211.3,
    "bf704dab6411e7005ehksz": 223.1,
-   "bfcf8d029ddb643a940bax": 210.8
+   "bfcf8d029ddb643a940bax": 211.5
   },
   "on_since": "2026-12-14T18:47:25.749906+02:00",
   "no_grid_since": "2026-12-14T16:01:30.889851+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-14T18:53:20.556822+02:00",
+  "last_ev_on": "2026-12-14T18:54:30.228355+02:00",
   "st_cnt": 0,
   "station_since": null
  },
