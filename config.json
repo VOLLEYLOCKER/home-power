@@ -10,21 +10,24 @@
       "name": "великий бойлер",
       "control": true,
       "auto_on": true,
-      "force_off": true
+      "force_off": true,
+      "restore_offset_min": 0
     },
     {
       "id": "bf17f801d08495a5644cds",
       "name": "маленький бойлер",
       "control": true,
       "auto_on": true,
-      "force_off": true
+      "force_off": true,
+      "restore_offset_min": 5
     },
     {
       "id": "bf8298e71c215b7391sbr3",
       "name": "обогреватель",
       "control": true,
       "auto_on": true,
-      "force_off": true
+      "force_off": true,
+      "restore_offset_min": 10
     },
     {
       "id": "bf88f44fd2f19e1539nbjh",

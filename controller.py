@@ -292,19 +292,6 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     pu = state.get("panic_until")
     if pu and now < datetime.fromisoformat(pu):
         cut = ("panic:" + pu, datetime.fromisoformat(pu))
-    if not dry and not state.get("probed2"):
-        try:
-            pr = {}
-            for d in cfg["devices"][:3]:
-                i = d["id"]
-                pr[i] = {"functions": cloud.c.getfunctions(i),
-                         "timer_v2": cloud.c.cloudrequest(f"/v2.0/cloud/timer/device/{i}", action="GET", query={"category": "switch"}),
-                         "timer_v1": cloud.c.cloudrequest(f"/v1.0/devices/{i}/timers", action="GET"),
-                         "countdown": cloud.c.cloudrequest(f"/v2.0/cloud/thing/{i}/shadow/properties", action="GET")}
-            json.dump(pr, open(os.path.join(state_dir, "probe.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        except Exception as e:
-            json.dump({"err": repr(e)}, open(os.path.join(state_dir, "probe.json"), "w"))
-        state["probed2"] = True
     sts = {d["id"]: cloud.status(d["id"]) for d in cfg["devices"]}
     g = grid_update(state, sts, cfg, now)
     use_v = cfg.get("use_voltage", True)           # false = рішення лише за графіком
@@ -387,7 +374,23 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                     notify(f"⚠️ {name}: НЕ ВДАЛОСЯ вимкнути (немає зв'язку з розеткою). Вимкни руками!")
                     ds["fail_notified"] = cid
                 ds["restored"] = False
+            if dev.get("auto_on"):
+                # «будильник» ПРЯМО В РОЗЕТЦІ: countdown_1 сам увімкне її о потрібний час, навіть якщо хмара/Wi-Fi підведуть
+                tgt = cut[-1] + timedelta(minutes=dev.get("restore_offset_min", 0))
+                secs = int((tgt - now).total_seconds())
+                if 0 < secs <= 86400:
+                    if cloud.command(did, "countdown_1", secs):
+                        if ds.get("cd_target") != tgt.isoformat():
+                            ds["cd_target"] = tgt.isoformat()
+                            notify(f"⏰ {name}: розетка сама ввімкнеться о {tgt.strftime('%H:%M')}", buttons=False)
+                        ds["cd_pending"] = True
+                    else:
+                        print(f"  {name}: countdown НЕ встановлено")
         else:
+            if ds.get("cd_pending") and is_on:      # увімкнена — скасувати відлік, щоб потім не вимкнулась
+                if cloud.command(did, "countdown_1", 0):
+                    ds["cd_pending"] = False
+                    ds["cd_target"] = None
             if ds.get("cut_id") and not ds.get("restored"):
                 if ds.get("was_on") or dev.get("auto_on"):
                     # вмикаємо й ПЕРЕВІРЯЄМО: команда могла загубитись (слабкий Wi-Fi), тому повторюємо, поки хмара не покаже «вкл»
