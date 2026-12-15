@@ -5,11 +5,11 @@
    "was_on": true,
    "restored": false,
    "relay_done": true,
-   "cd_target": "2026-12-15T07:45:00+02:00",
+   "cd_target": "2026-12-15T09:45:00+02:00",
    "cd_pending": true,
-   "tries": 0,
-   "last_try": null,
-   "cd_kind": "on"
+   "tries": 1,
+   "last_try": "2026-12-15T07:45:48.343657+02:00",
+   "cd_kind": "off"
   },
   "bf17f801d08495a5644cds": {
    "cut_id": "2026-12-15T00:45:00+02:00",
@@ -45,7 +45,7 @@
    "relay_done": true,
    "cut_id": "2026-12-15T00:45:00+02:00",
    "was_on": false,
-   "restored": false,
+   "restored": true,
    "tries": 0,
    "last_try": null
   },
@@ -53,7 +53,7 @@
  },
  "grid": {
   "volt": {
-   "bf9f8c99ac8efc251eii9s": 224.0,
+   "bf9f8c99ac8efc251eii9s": 218.4,
    "bf17f801d08495a5644cds": 214.6,
    "bf8298e71c215b7391sbr3": 220.3,
    "bf88f44fd2f19e1539nbjh": 220.7,
@@ -67,9 +67,9 @@
   "st_cnt": 2,
   "station_since": "2026-12-15T07:32:40.455371+02:00"
  },
- "last_log": "2026-12-15T07:41:00.501700+02:00",
+ "last_log": "2026-12-15T07:45:48.343657+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-14T19:23:20.514307+02:00",
+ "last_restore": "2026-12-15T07:45:48.343657+02:00",
  "vcut": null,
  "cmd_seen": [
   "8MGsCqr4WK2l",
