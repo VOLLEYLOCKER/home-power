@@ -14,7 +14,7 @@
   "bf17f801d08495a5644cds": {
    "cut_id": "2026-12-15T23:45:00+02:00",
    "was_on": true,
-   "restored": false,
+   "restored": true,
    "relay_done": true,
    "cd_target": "2026-12-16T03:45:00+02:00",
    "cd_pending": true,
@@ -63,7 +63,7 @@
   "on_since": "2026-12-16T01:36:26.838545+02:00",
   "no_grid_since": "2026-12-15T19:10:48.640204+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-16T01:53:27.882337+02:00",
+  "last_ev_on": "2026-12-16T01:54:28.450661+02:00",
   "st_cnt": 0,
   "station_since": null
  },
