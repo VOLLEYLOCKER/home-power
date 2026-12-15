@@ -16,11 +16,11 @@
    "was_on": true,
    "restored": false,
    "relay_done": true,
-   "cd_target": "2026-12-15T07:50:00+02:00",
+   "cd_target": "2026-12-15T09:45:00+02:00",
    "cd_pending": true,
-   "tries": 0,
-   "last_try": null,
-   "cd_kind": "on"
+   "tries": 1,
+   "last_try": "2026-12-15T07:50:48.427040+02:00",
+   "cd_kind": "off"
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
@@ -58,18 +58,18 @@
    "bf8298e71c215b7391sbr3": 220.3,
    "bf88f44fd2f19e1539nbjh": 220.7,
    "bf704dab6411e7005ehksz": 223.1,
-   "bfcf8d029ddb643a940bax": 219.6
+   "bfcf8d029ddb643a940bax": 216.2
   },
-  "on_since": null,
+  "on_since": "2026-12-15T07:50:48.427040+02:00",
   "no_grid_since": "2026-12-15T07:32:40.455371+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-15T07:31:27.003080+02:00",
-  "st_cnt": 2,
-  "station_since": "2026-12-15T07:32:40.455371+02:00"
+  "last_ev_on": "2026-12-15T07:50:48.427040+02:00",
+  "st_cnt": 0,
+  "station_since": null
  },
- "last_log": "2026-12-15T07:45:48.343657+02:00",
+ "last_log": "2026-12-15T07:50:48.427040+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-15T07:45:48.343657+02:00",
+ "last_restore": "2026-12-15T07:50:48.427040+02:00",
  "vcut": null,
  "cmd_seen": [
   "8MGsCqr4WK2l",
