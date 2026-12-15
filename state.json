@@ -53,17 +53,17 @@
  },
  "grid": {
   "volt": {
-   "bf9f8c99ac8efc251eii9s": 218.4,
+   "bf9f8c99ac8efc251eii9s": 212.4,
    "bf17f801d08495a5644cds": 209.1,
-   "bf8298e71c215b7391sbr3": 218.4,
-   "bf88f44fd2f19e1539nbjh": 217.3,
+   "bf8298e71c215b7391sbr3": 216.2,
+   "bf88f44fd2f19e1539nbjh": 214.6,
    "bf704dab6411e7005ehksz": 223.1,
-   "bfcf8d029ddb643a940bax": 214.3
+   "bfcf8d029ddb643a940bax": 214.0
   },
   "on_since": "2026-12-15T16:44:25.727471+02:00",
   "no_grid_since": "2026-12-15T10:02:26.824517+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-15T18:31:26.548328+02:00",
+  "last_ev_on": "2026-12-15T18:32:40.332747+02:00",
   "st_cnt": 0,
   "station_since": null
  },
