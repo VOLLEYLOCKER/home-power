@@ -16,11 +16,11 @@
    "was_on": true,
    "restored": false,
    "relay_done": true,
-   "cd_target": "2026-12-16T01:50:00+02:00",
+   "cd_target": "2026-12-16T03:45:00+02:00",
    "cd_pending": true,
    "tries": 0,
    "last_try": null,
-   "cd_kind": "on"
+   "cd_kind": "off"
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
@@ -54,7 +54,7 @@
  "grid": {
   "volt": {
    "bf9f8c99ac8efc251eii9s": 213.1,
-   "bf17f801d08495a5644cds": 212.7,
+   "bf17f801d08495a5644cds": 208.8,
    "bf8298e71c215b7391sbr3": 215.5,
    "bf88f44fd2f19e1539nbjh": 215.4,
    "bf704dab6411e7005ehksz": 223.1,
@@ -63,11 +63,11 @@
   "on_since": "2026-12-16T01:36:26.838545+02:00",
   "no_grid_since": "2026-12-15T19:10:48.640204+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-16T01:49:26.910045+02:00",
+  "last_ev_on": "2026-12-16T01:50:49.711740+02:00",
   "st_cnt": 0,
   "station_since": null
  },
- "last_log": "2026-12-16T01:45:50.217516+02:00",
+ "last_log": "2026-12-16T01:50:49.711740+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-16T01:45:50.217516+02:00",
  "vcut": null,
