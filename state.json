@@ -1,51 +1,51 @@
 {
  "devices": {
   "bf9f8c99ac8efc251eii9s": {
-   "cut_id": "2026-12-16T03:45:00+02:00",
+   "cut_id": "2026-12-16T12:45:00+02:00",
    "was_on": true,
-   "restored": true,
+   "restored": false,
    "relay_done": true,
-   "cd_target": "2026-12-16T12:45:00+02:00",
+   "cd_target": "2026-12-16T19:45:00+02:00",
    "cd_pending": true,
-   "tries": 1,
-   "last_try": "2026-12-16T10:47:33.857926+02:00",
-   "cd_kind": "off"
+   "tries": 0,
+   "last_try": null,
+   "cd_kind": "on"
   },
   "bf17f801d08495a5644cds": {
-   "cut_id": "2026-12-16T03:45:00+02:00",
+   "cut_id": "2026-12-16T12:45:00+02:00",
    "was_on": true,
-   "restored": true,
+   "restored": false,
    "relay_done": true,
-   "cd_target": "2026-12-16T12:45:00+02:00",
+   "cd_target": "2026-12-16T19:50:00+02:00",
    "cd_pending": true,
-   "tries": 1,
-   "last_try": "2026-12-16T10:53:24.155486+02:00",
-   "cd_kind": "off"
+   "tries": 0,
+   "last_try": null,
+   "cd_kind": "on"
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
-   "cut_id": "2026-12-16T03:45:00+02:00",
+   "cut_id": "2026-12-16T12:45:00+02:00",
    "was_on": true,
-   "restored": true,
-   "cd_target": "2026-12-16T12:45:00+02:00",
+   "restored": false,
+   "cd_target": "2026-12-16T19:55:00+02:00",
    "cd_pending": true,
-   "tries": 1,
-   "last_try": "2026-12-16T10:58:31.778665+02:00",
-   "cd_kind": "off"
+   "tries": 0,
+   "last_try": null,
+   "cd_kind": "on"
   },
   "bf88f44fd2f19e1539nbjh": {
-   "cut_id": "2026-12-16T03:45:00+02:00",
-   "was_on": false,
-   "restored": true,
+   "cut_id": "2026-12-16T12:45:00+02:00",
+   "was_on": true,
+   "restored": false,
    "relay_done": true,
    "tries": 0,
    "last_try": null
   },
   "bf704dab6411e7005ehksz": {
    "relay_done": true,
-   "cut_id": "2026-12-16T03:45:00+02:00",
+   "cut_id": "2026-12-16T12:45:00+02:00",
    "was_on": false,
-   "restored": true,
+   "restored": false,
    "tries": 0,
    "last_try": null
   },
@@ -53,7 +53,7 @@
  },
  "grid": {
   "volt": {
-   "bf9f8c99ac8efc251eii9s": 206.0,
+   "bf9f8c99ac8efc251eii9s": 208.4,
    "bf17f801d08495a5644cds": 197.4,
    "bf8298e71c215b7391sbr3": 200.2,
    "bf88f44fd2f19e1539nbjh": 203.4,
@@ -63,11 +63,11 @@
   "on_since": "2026-12-16T10:33:25.159315+02:00",
   "no_grid_since": "2026-12-16T04:09:24.408356+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-16T12:44:30.121373+02:00",
+  "last_ev_on": "2026-12-16T12:45:49.113474+02:00",
   "st_cnt": 0,
   "station_since": null
  },
- "last_log": "2026-12-16T12:40:49.534107+02:00",
+ "last_log": "2026-12-16T12:45:49.113474+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-16T10:58:31.778665+02:00",
  "vcut": null,
