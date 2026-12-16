@@ -26,7 +26,7 @@
    "relay_done": true,
    "cut_id": "2026-12-16T12:45:00+02:00",
    "was_on": true,
-   "restored": false,
+   "restored": true,
    "cd_target": "2026-12-16T21:45:00+02:00",
    "cd_pending": true,
    "tries": 1,
@@ -63,7 +63,7 @@
   "on_since": "2026-12-16T19:36:46.237142+02:00",
   "no_grid_since": "2026-12-16T12:59:35.624837+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-16T19:58:40.775921+02:00",
+  "last_ev_on": "2026-12-16T19:59:22.238012+02:00",
   "st_cnt": 0,
   "station_since": null
  },
