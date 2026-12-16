@@ -53,21 +53,21 @@
  },
  "grid": {
   "volt": {
-   "bf9f8c99ac8efc251eii9s": 223.5,
+   "bf9f8c99ac8efc251eii9s": 224.4,
    "bf17f801d08495a5644cds": 218.8,
-   "bf8298e71c215b7391sbr3": 221.1,
-   "bf88f44fd2f19e1539nbjh": 219.2,
+   "bf8298e71c215b7391sbr3": 219.6,
+   "bf88f44fd2f19e1539nbjh": 218.8,
    "bf704dab6411e7005ehksz": 223.1,
-   "bfcf8d029ddb643a940bax": 218.0
+   "bfcf8d029ddb643a940bax": 219.6
   },
   "on_since": null,
   "no_grid_since": "2026-12-16T12:59:35.624837+02:00",
   "no_grid": false,
   "last_ev_on": "2026-12-16T12:58:30.079510+02:00",
-  "st_cnt": 14,
+  "st_cnt": 15,
   "station_since": "2026-12-16T12:59:35.624837+02:00"
  },
- "last_log": "2026-12-16T16:55:37.642909+02:00",
+ "last_log": "2026-12-16T17:01:25.717068+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-16T10:58:31.778665+02:00",
  "vcut": null,
