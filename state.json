@@ -3,7 +3,7 @@
   "bf9f8c99ac8efc251eii9s": {
    "cut_id": "2026-12-16T03:45:00+02:00",
    "was_on": true,
-   "restored": false,
+   "restored": true,
    "relay_done": true,
    "cd_target": "2026-12-16T12:45:00+02:00",
    "cd_pending": true,
@@ -16,11 +16,11 @@
    "was_on": true,
    "restored": false,
    "relay_done": true,
-   "cd_target": "2026-12-16T10:50:00+02:00",
+   "cd_target": "2026-12-16T12:45:00+02:00",
    "cd_pending": true,
    "tries": 0,
    "last_try": null,
-   "cd_kind": "on"
+   "cd_kind": "off"
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
@@ -54,16 +54,16 @@
  "grid": {
   "volt": {
    "bf9f8c99ac8efc251eii9s": 191.9,
-   "bf17f801d08495a5644cds": 195.2,
+   "bf17f801d08495a5644cds": 186.1,
    "bf8298e71c215b7391sbr3": 189.8,
-   "bf88f44fd2f19e1539nbjh": 191.1,
+   "bf88f44fd2f19e1539nbjh": 185.4,
    "bf704dab6411e7005ehksz": 223.1,
    "bfcf8d029ddb643a940bax": 193.9
   },
   "on_since": "2026-12-16T10:33:25.159315+02:00",
   "no_grid_since": "2026-12-16T04:09:24.408356+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-16T10:49:24.344468+02:00",
+  "last_ev_on": "2026-12-16T10:50:56.105707+02:00",
   "st_cnt": 0,
   "station_since": null
  },
