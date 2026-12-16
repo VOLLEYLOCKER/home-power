@@ -295,6 +295,21 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     pu = state.get("panic_until")
     if pu and now < datetime.fromisoformat(pu):
         cut = ("panic:" + pu, datetime.fromisoformat(pu))
+    if not dry and not state.get("diag3"):
+        try:
+            out = {}
+            for d in cfg["devices"]:
+                i = d["id"]
+                inf = cloud.c.cloudrequest(f"/v1.0/devices/{i}", action="GET")
+                sh = cloud.c.cloudrequest(f"/v2.0/cloud/thing/{i}/shadow/properties", action="GET")
+                props = {p["code"]: (p["value"], p["time"]) for p in (sh.get("result", {}) or {}).get("properties", []) if p["code"] in ("switch_1", "cur_power", "cur_voltage", "countdown_1")}
+                r = (inf.get("result") or {})
+                out[d["name"]] = {"online": r.get("online"), "update_time": r.get("update_time"), "active_time": r.get("active_time"), "props": props}
+            out["_now"] = now.isoformat()
+            json.dump(out, open(os.path.join(state_dir, "diag.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        except Exception as e:
+            json.dump({"err": repr(e)}, open(os.path.join(state_dir, "diag.json"), "w"))
+        state["diag3"] = True
     sts = {d["id"]: cloud.status(d["id"]) for d in cfg["devices"]}
     g = grid_update(state, sts, cfg, now)
     use_v = cfg.get("use_voltage", True)           # false = рішення лише за графіком
