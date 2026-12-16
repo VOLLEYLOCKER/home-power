@@ -77,5 +77,6 @@
  ],
  "btn_hello": true,
  "probed2": true,
- "panic_until": null
+ "panic_until": null,
+ "diag3": true
 }
