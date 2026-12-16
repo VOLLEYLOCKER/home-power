@@ -14,7 +14,7 @@
   "bf17f801d08495a5644cds": {
    "cut_id": "2026-12-16T03:45:00+02:00",
    "was_on": true,
-   "restored": false,
+   "restored": true,
    "relay_done": true,
    "cd_target": "2026-12-16T12:45:00+02:00",
    "cd_pending": true,
@@ -27,11 +27,11 @@
    "cut_id": "2026-12-16T03:45:00+02:00",
    "was_on": true,
    "restored": false,
-   "cd_target": "2026-12-16T10:55:00+02:00",
+   "cd_target": "2026-12-16T12:45:00+02:00",
    "cd_pending": true,
    "tries": 0,
    "last_try": null,
-   "cd_kind": "on"
+   "cd_kind": "off"
   },
   "bf88f44fd2f19e1539nbjh": {
    "cut_id": "2026-12-16T03:45:00+02:00",
@@ -63,7 +63,7 @@
   "on_since": "2026-12-16T10:33:25.159315+02:00",
   "no_grid_since": "2026-12-16T04:09:24.408356+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-16T10:54:27.320835+02:00",
+  "last_ev_on": "2026-12-16T10:55:39.109832+02:00",
   "st_cnt": 0,
   "station_since": null
  },
