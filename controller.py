@@ -308,9 +308,9 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     # економія викликів Tuya: вдалині від переходів світла/вимкнення — раз на 10 хв; біля переходів — раз на 2 хв
     if not dry and cmd is None and not (pu and now < datetime.fromisoformat(pu)):
         edges = [s0 - off_b for s0, e0 in outages] + [e0 + on_a for s0, e0 in outages]
-        busy = any(abs((now - x).total_seconds()) <= 25 * 60 for x in edges)
+        busy = any(abs((now - x).total_seconds()) <= 20 * 60 for x in edges)
         busy = busy or any(v.get("cut_id") and not v.get("restored") for v in state["devices"].values() if not cut)
-        gap_s = 180 if busy else 1800
+        gap_s = 300 if busy else 7200
         lf = state.get("last_full")
         if lf and (now - datetime.fromisoformat(lf)).total_seconds() < gap_s - 20:
             print(f"[{now.isoformat()}] тихо ({'біля переходу' if busy else 'далеко від переходів'}), хмару не смикаю")
