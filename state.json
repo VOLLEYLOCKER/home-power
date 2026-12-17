@@ -5,11 +5,11 @@
    "was_on": true,
    "restored": false,
    "relay_done": true,
-   "cd_target": "2026-12-17T22:45:00+02:00",
+   "cd_target": "2026-12-18T00:45:00+02:00",
    "cd_pending": true,
-   "tries": 0,
-   "last_try": null,
-   "cd_kind": "on",
+   "tries": 1,
+   "last_try": "2026-12-17T22:46:30.993964+02:00",
+   "cd_kind": "off",
    "cd_at": "2026-12-17T22:25:40.750234+02:00"
   },
   "bf17f801d08495a5644cds": {
@@ -56,23 +56,23 @@
  },
  "grid": {
   "volt": {
-   "bf9f8c99ac8efc251eii9s": 221.1,
-   "bf17f801d08495a5644cds": 220.7,
+   "bf9f8c99ac8efc251eii9s": 219.2,
+   "bf17f801d08495a5644cds": 213.5,
    "bf8298e71c215b7391sbr3": 215.8,
-   "bf88f44fd2f19e1539nbjh": 224.3,
-   "bf704dab6411e7005ehksz": 224.6,
-   "bfcf8d029ddb643a940bax": 216.2
+   "bf88f44fd2f19e1539nbjh": 212.4,
+   "bf704dab6411e7005ehksz": 215.1,
+   "bfcf8d029ddb643a940bax": 216.5
   },
   "on_since": "2026-12-17T22:31:16.565760+02:00",
   "no_grid_since": "2026-12-16T12:59:35.624837+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-17T22:41:31.216944+02:00",
+  "last_ev_on": "2026-12-17T22:46:30.993964+02:00",
   "st_cnt": 0,
   "station_since": null
  },
- "last_log": "2026-12-17T22:41:31.216944+02:00",
+ "last_log": "2026-12-17T22:46:30.993964+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-17T05:07:26.553404+02:00",
+ "last_restore": "2026-12-17T22:46:30.993964+02:00",
  "vcut": null,
  "cmd_seen": [
   "8MGsCqr4WK2l",
@@ -84,5 +84,5 @@
  "diag3": true,
  "diag4": true,
  "quota_notified": false,
- "last_full": "2026-12-17T22:41:31.216944+02:00"
+ "last_full": "2026-12-17T22:46:30.993964+02:00"
 }
