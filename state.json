@@ -18,8 +18,8 @@
    "relay_done": true,
    "cd_target": "2026-12-17T04:50:00+02:00",
    "cd_pending": true,
-   "tries": 1,
-   "last_try": "2026-12-17T04:51:23.223157+02:00",
+   "tries": 2,
+   "last_try": "2026-12-17T04:53:32.418529+02:00",
    "cd_kind": "on"
   },
   "bf8298e71c215b7391sbr3": {
