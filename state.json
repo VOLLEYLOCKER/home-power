@@ -29,8 +29,8 @@
    "restored": false,
    "cd_target": "2026-12-17T06:45:00+02:00",
    "cd_pending": true,
-   "tries": 0,
-   "last_try": null,
+   "tries": 1,
+   "last_try": "2026-12-17T04:56:33.003574+02:00",
    "cd_kind": "off"
   },
   "bf88f44fd2f19e1539nbjh": {
@@ -69,7 +69,7 @@
  },
  "last_log": "2026-12-17T04:55:44.760033+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-17T04:51:23.223157+02:00",
+ "last_restore": "2026-12-17T04:56:33.003574+02:00",
  "vcut": null,
  "cmd_seen": [
   "8MGsCqr4WK2l",
