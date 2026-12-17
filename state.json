@@ -18,15 +18,15 @@
    "relay_done": true,
    "cd_target": "2026-12-17T04:50:00+02:00",
    "cd_pending": true,
-   "tries": 3,
-   "last_try": "2026-12-17T04:55:44.760033+02:00",
+   "tries": 4,
+   "last_try": "2026-12-17T04:58:47.455198+02:00",
    "cd_kind": "on"
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
    "cut_id": "2026-12-16T23:45:00+02:00",
    "was_on": true,
-   "restored": false,
+   "restored": true,
    "cd_target": "2026-12-17T06:45:00+02:00",
    "cd_pending": true,
    "tries": 1,
