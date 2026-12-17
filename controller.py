@@ -304,18 +304,31 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     if not dry and qb and now < datetime.fromisoformat(qb):
         print(f"Ліміт Tuya вичерпано — не чіпаю хмару до {qb}.")
         _save(); return 0
+    busy = True
     # економія викликів Tuya: вдалині від переходів світла/вимкнення — раз на 10 хв; біля переходів — раз на 2 хв
     if not dry and cmd is None and not (pu and now < datetime.fromisoformat(pu)):
         edges = [s0 - off_b for s0, e0 in outages] + [e0 + on_a for s0, e0 in outages]
         busy = any(abs((now - x).total_seconds()) <= 25 * 60 for x in edges)
         busy = busy or any(v.get("cut_id") and not v.get("restored") for v in state["devices"].values() if not cut)
-        gap_s = 120 if busy else 600
+        gap_s = 180 if busy else 1800
         lf = state.get("last_full")
         if lf and (now - datetime.fromisoformat(lf)).total_seconds() < gap_s - 20:
             print(f"[{now.isoformat()}] тихо ({'біля переходу' if busy else 'далеко від переходів'}), хмару не смикаю")
             _save(); return 0
     state["last_full"] = now.isoformat()
-    sts = {d["id"]: cloud.status(d["id"]) for d in cfg["devices"]}
+    # у «тихий» час питаємо хмару лише про прилади з auto_on; решту — біля переходів (економія безкоштовного ліміту Tuya)
+    full_poll = busy
+    SKIP = "skip"
+    sts = {}
+    for d in cfg["devices"]:
+        if not full_poll and not d.get("auto_on"):
+            sts[d["id"]] = SKIP
+            continue
+        sts[d["id"]] = cloud.status(d["id"])
+        if getattr(cloud, "quota_hit", False):
+            break
+    for d in cfg["devices"]:
+        sts.setdefault(d["id"], None)
     if not dry and getattr(cloud, "quota_hit", False):
         state["quota_block_until"] = (now + timedelta(minutes=60)).isoformat()
         if not state.get("quota_notified"):
@@ -324,7 +337,7 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
         print("Ліміт Tuya вичерпано: пауза на годину.")
         _save(); return 0
     state["quota_notified"] = False
-    g = grid_update(state, sts, cfg, now)
+    g = grid_update(state, {k: v for k, v in sts.items() if v != SKIP}, cfg, now)
     use_v = cfg.get("use_voltage", True)           # false = рішення лише за графіком
     if use_v and cut and g.get("on_since") and not str(cut[0]).startswith(("manual:", "panic:")):
         since = datetime.fromisoformat(g["on_since"])
@@ -365,6 +378,8 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
         did, name, controlled = dev["id"], dev["name"], dev.get("control", False)
         ds = state["devices"].setdefault(did, {})
         st = sts[did]
+        if st == SKIP:
+            continue
         if st is None:
             rows.append([now.isoformat(), did, name, "offline", "", "", "", ""])
             summary.append(f"{name}: НЕ НА ЗВ'ЯЗКУ")
