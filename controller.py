@@ -119,6 +119,8 @@ class TuyaCloud:
 
     def status(self, dev):
         r = self.c.getstatus(dev)
+        if isinstance(r, dict) and (str(r.get("Err")) == "913" or "quota" in str(r.get("Payload", "")).lower()):
+            self.quota_hit = True                      # безкоштовний ліміт викликів Tuya вичерпано
         if not isinstance(r, dict) or not r.get("success"):
             return None
         return {x["code"]: x["value"] for x in r.get("result", [])}
@@ -295,23 +297,33 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     pu = state.get("panic_until")
     if pu and now < datetime.fromisoformat(pu):
         cut = ("panic:" + pu, datetime.fromisoformat(pu))
-    if not dry and not state.get("diag4"):
-        try:
-            out = {}
-            for d in cfg["devices"]:
-                i = d["id"]
-                inf = cloud.c.cloudrequest(f"/v1.0/devices/{i}", action="GET")
-                sh = cloud.c.cloudrequest(f"/v2.0/cloud/thing/{i}/shadow/properties", action="GET")
-                props = {p["code"]: (p["value"], p["time"]) for p in (sh.get("result", {}) or {}).get("properties", []) if p["code"] in ("switch_1", "cur_power", "cur_voltage", "countdown_1")}
-                r = (inf.get("result") or {})
-                out[d["name"]] = {"online": r.get("online"), "update_time": r.get("update_time"), "active_time": r.get("active_time"), "props": props}
-            out["_raw_status_big"] = cloud.c.getstatus(cfg["devices"][0]["id"])
-            out["_now"] = now.isoformat()
-            json.dump(out, open(os.path.join(state_dir, "diag.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        except Exception as e:
-            json.dump({"err": repr(e)}, open(os.path.join(state_dir, "diag.json"), "w"))
-        state["diag4"] = True
+    def _save():
+        with open(state_path, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False, indent=1)
+    qb = state.get("quota_block_until")
+    if not dry and qb and now < datetime.fromisoformat(qb):
+        print(f"Ліміт Tuya вичерпано — не чіпаю хмару до {qb}.")
+        _save(); return 0
+    # економія викликів Tuya: вдалині від переходів світла/вимкнення — раз на 10 хв; біля переходів — раз на 2 хв
+    if not dry and cmd is None and not (pu and now < datetime.fromisoformat(pu)):
+        edges = [s0 - off_b for s0, e0 in outages] + [e0 + on_a for s0, e0 in outages]
+        busy = any(abs((now - x).total_seconds()) <= 25 * 60 for x in edges)
+        busy = busy or any(v.get("cut_id") and not v.get("restored") for v in state["devices"].values() if not cut)
+        gap_s = 120 if busy else 600
+        lf = state.get("last_full")
+        if lf and (now - datetime.fromisoformat(lf)).total_seconds() < gap_s - 20:
+            print(f"[{now.isoformat()}] тихо ({'біля переходу' if busy else 'далеко від переходів'}), хмару не смикаю")
+            _save(); return 0
+    state["last_full"] = now.isoformat()
     sts = {d["id"]: cloud.status(d["id"]) for d in cfg["devices"]}
+    if not dry and getattr(cloud, "quota_hit", False):
+        state["quota_block_until"] = (now + timedelta(minutes=60)).isoformat()
+        if not state.get("quota_notified"):
+            state["quota_notified"] = True
+            notify("⚠️ Tuya: безкоштовний ліміт викликів вичерпано, розетками керувати не можу. Треба продовжити Trial у Tuya IoT (Cloud → IoT Core → Extend)", buttons=False)
+        print("Ліміт Tuya вичерпано: пауза на годину.")
+        _save(); return 0
+    state["quota_notified"] = False
     g = grid_update(state, sts, cfg, now)
     use_v = cfg.get("use_voltage", True)           # false = рішення лише за графіком
     if use_v and cut and g.get("on_since") and not str(cut[0]).startswith(("manual:", "panic:")):
@@ -384,7 +396,11 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
             cid = cut[0]
             if ds.get("cut_id") != cid:           # нове вікно відключення
                 ds.update(cut_id=cid, was_on=bool(is_on or dev.get("auto_on")), restored=False, tries=0, last_try=None)
-            if is_on or dev.get("force_off"):
+            cd_at = ds.get("cd_at")
+            cd_fresh = bool(cd_at) and (now - datetime.fromisoformat(cd_at)) < timedelta(minutes=30) and ds.get("cd_kind") == "on"
+            sent_off = False
+            if is_on or (dev.get("force_off") and not cd_fresh):
+                sent_off = True
                 ok = cloud.command(did, code, False)
                 print(f"  {name}: вимикаю ({'ok' if ok else 'ПОМИЛКА'})")
                 if is_on and ok:
@@ -397,8 +413,9 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                 # «будильник» ПРЯМО В РОЗЕТЦІ: countdown_1 сам увімкне її о потрібний час, навіть якщо хмара/Wi-Fi підведуть
                 tgt = cut[-1] + timedelta(minutes=dev.get("restore_offset_min", 0))
                 secs = int((tgt - now).total_seconds())
-                if 0 < secs <= 86400:
+                if 0 < secs <= 86400 and (sent_off or not cd_fresh or ds.get("cd_target") != tgt.isoformat()):
                     if cloud.command(did, "countdown_1", secs):
+                        ds["cd_at"] = now.isoformat()
                         if ds.get("cd_target") != tgt.isoformat():
                             ds["cd_target"] = tgt.isoformat()
                             notify(f"⏰ {name}: розетка сама ввімкнеться о {tgt.strftime('%H:%M')}", buttons=False)
