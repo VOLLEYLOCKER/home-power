@@ -78,5 +78,6 @@
  "btn_hello": true,
  "probed2": true,
  "panic_until": null,
- "diag3": true
+ "diag3": true,
+ "diag4": true
 }
