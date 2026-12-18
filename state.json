@@ -1,1 +1,105 @@
-{"devices": {"bf9f8c99ac8efc251eii9s": {"cut_id": "2026-12-18T10:15:00+02:00", "was_on": true, "restored": false, "relay_done": true, "cd_target": "2026-12-18T15:45:00+02:00", "cd_pending": true, "tries": 0, "last_try": null, "cd_kind": "on", "cd_at": "2026-12-18T15:25:43.969048+02:00", "last_cmd": false, "last_cmd_at": "2026-12-18T15:25:43.969048+02:00", "confirmed": true, "prev_on": false}, "bf17f801d08495a5644cds": {"cut_id": "2026-12-18T10:15:00+02:00", "was_on": true, "restored": false, "relay_done": true, "cd_target": "2026-12-18T15:50:00+02:00", "cd_pending": true, "tries": 0, "last_try": null, "cd_kind": "on", "cd_at": "2026-12-18T15:25:43.969048+02:00", "last_cmd": false, "last_cmd_at": "2026-12-18T15:25:43.969048+02:00", "confirmed": true, "prev_on": false}, "bf8298e71c215b7391sbr3": {"relay_done": true, "cut_id": "2026-12-18T10:15:00+02:00", "was_on": true, "restored": false, "cd_target": "2026-12-18T15:55:00+02:00", "cd_pending": true, "tries": 0, "last_try": null, "cd_kind": "on", "cd_at": "2026-12-18T15:25:43.969048+02:00", "last_cmd": false, "last_cmd_at": "2026-12-18T15:25:43.969048+02:00", "confirmed": true, "prev_on": false}, "bf88f44fd2f19e1539nbjh": {"cut_id": "2026-12-18T10:15:00+02:00", "was_on": false, "restored": false, "relay_done": true, "tries": 0, "last_try": null, "prev_on": false}, "bf704dab6411e7005ehksz": {"relay_done": true, "cut_id": "2026-12-18T10:15:00+02:00", "was_on": false, "restored": false, "tries": 0, "last_try": null, "last_cmd": false, "last_cmd_at": "2026-12-18T15:31:32.117954+02:00", "confirmed": true, "prev_on": false}, "bfcf8d029ddb643a940bax": {}}, "grid": {"volt": {"bf9f8c99ac8efc251eii9s": 225.2, "bf17f801d08495a5644cds": 219.2, "bf8298e71c215b7391sbr3": 221.1, "bf88f44fd2f19e1539nbjh": 220.3, "bf704dab6411e7005ehksz": 219.6, "bfcf8d029ddb643a940bax": 220.3}, "on_since": null, "no_grid_since": "2026-12-18T10:06:52.863120+02:00", "no_grid": false, "last_ev_on": "2026-12-18T10:01:47.173531+02:00", "st_cnt": 5, "station_since": "2026-12-18T10:06:52.863120+02:00"}, "last_log": "2026-12-18T15:36:28.030028+02:00", "ntfy_hello": true, "last_restore": "2026-12-18T08:33:23.819070+02:00", "vcut": null, "cmd_seen": ["8MGsCqr4WK2l", "MfBTbvTz1L27"], "btn_hello": true, "probed2": true, "panic_until": null, "diag3": true, "diag4": true, "quota_notified": false}
+{
+ "devices": {
+  "bf9f8c99ac8efc251eii9s": {
+   "cut_id": "2026-12-18T10:15:00+02:00",
+   "was_on": true,
+   "restored": false,
+   "relay_done": true,
+   "cd_target": "2026-12-18T15:39:00+02:00",
+   "cd_pending": true,
+   "tries": 0,
+   "last_try": null,
+   "cd_kind": "on",
+   "cd_at": "2026-12-18T15:38:25.883816+02:00",
+   "last_cmd": false,
+   "last_cmd_at": "2026-12-18T15:25:43.969048+02:00",
+   "confirmed": true,
+   "prev_on": false
+  },
+  "bf17f801d08495a5644cds": {
+   "cut_id": "2026-12-18T10:15:00+02:00",
+   "was_on": true,
+   "restored": false,
+   "relay_done": true,
+   "cd_target": "2026-12-18T15:44:00+02:00",
+   "cd_pending": true,
+   "tries": 0,
+   "last_try": null,
+   "cd_kind": "on",
+   "cd_at": "2026-12-18T15:38:25.883816+02:00",
+   "last_cmd": false,
+   "last_cmd_at": "2026-12-18T15:25:43.969048+02:00",
+   "confirmed": true,
+   "prev_on": false
+  },
+  "bf8298e71c215b7391sbr3": {
+   "relay_done": true,
+   "cut_id": "2026-12-18T10:15:00+02:00",
+   "was_on": true,
+   "restored": false,
+   "cd_target": "2026-12-18T15:49:00+02:00",
+   "cd_pending": true,
+   "tries": 0,
+   "last_try": null,
+   "cd_kind": "on",
+   "cd_at": "2026-12-18T15:38:25.883816+02:00",
+   "last_cmd": false,
+   "last_cmd_at": "2026-12-18T15:25:43.969048+02:00",
+   "confirmed": true,
+   "prev_on": false
+  },
+  "bf88f44fd2f19e1539nbjh": {
+   "cut_id": "2026-12-18T10:15:00+02:00",
+   "was_on": false,
+   "restored": false,
+   "relay_done": true,
+   "tries": 0,
+   "last_try": null,
+   "prev_on": false
+  },
+  "bf704dab6411e7005ehksz": {
+   "relay_done": true,
+   "cut_id": "2026-12-18T10:15:00+02:00",
+   "was_on": false,
+   "restored": false,
+   "tries": 0,
+   "last_try": null,
+   "last_cmd": false,
+   "last_cmd_at": "2026-12-18T15:31:32.117954+02:00",
+   "confirmed": true,
+   "prev_on": false
+  },
+  "bfcf8d029ddb643a940bax": {}
+ },
+ "grid": {
+  "volt": {
+   "bf9f8c99ac8efc251eii9s": 204.3,
+   "bf17f801d08495a5644cds": 195.9,
+   "bf8298e71c215b7391sbr3": 199.6,
+   "bf88f44fd2f19e1539nbjh": 196.6,
+   "bf704dab6411e7005ehksz": 199.5,
+   "bfcf8d029ddb643a940bax": 199.4
+  },
+  "on_since": "2026-12-18T15:38:25.883816+02:00",
+  "no_grid_since": "2026-12-18T10:06:52.863120+02:00",
+  "no_grid": false,
+  "last_ev_on": "2026-12-18T15:38:25.883816+02:00",
+  "st_cnt": 0,
+  "station_since": null
+ },
+ "last_log": "2026-12-18T15:36:28.030028+02:00",
+ "ntfy_hello": true,
+ "last_restore": "2026-12-18T08:33:23.819070+02:00",
+ "vcut": null,
+ "cmd_seen": [
+  "8MGsCqr4WK2l",
+  "MfBTbvTz1L27"
+ ],
+ "btn_hello": true,
+ "probed2": true,
+ "panic_until": null,
+ "diag3": true,
+ "diag4": true,
+ "quota_notified": false,
+ "last_full": "2026-12-18T15:38:25.883816+02:00"
+}
