@@ -206,6 +206,29 @@ def grid_update(state, sts, cfg, now):
     return g
 
 
+def _sw(cloud, ds, did, code, val, now):
+    """Команда реле + запам'ятати, що ми самі наказали (щоб відрізнити ручне втручання від своїх команд)."""
+    ok = cloud.command(did, code, val)
+    ds["last_cmd"], ds["last_cmd_at"], ds["confirmed"] = bool(val), now.isoformat(), False
+    return ok
+
+
+def _expected(ds, now):
+    """Який стан розетки ми очікуємо за своїми командами і таймерами в самій розетці. None = невідомо."""
+    e = ds.get("last_cmd")
+    if e is None:
+        return None
+    ct = ds.get("cd_target")
+    if ds.get("cd_pending") and ct:
+        t = datetime.fromisoformat(ct)
+        if now < t + timedelta(minutes=5):
+            if now >= t - timedelta(minutes=1):
+                return None                     # таймер спрацьовує просто зараз — стан невизначений
+        else:
+            e = (ds.get("cd_kind", "on") == "on")   # таймер вже мав спрацювати
+    return e
+
+
 def switch_code(status):
     for c in ("switch_1", "switch"):
         if c in status:
@@ -215,11 +238,46 @@ def switch_code(status):
 
 # ───────────────────────── головна логіка ─────────────────────────
 
+_SCHED = ""
+
+
+def sched_line(outages, now, n=3):
+    """Коротко 3 періоди графіка: поточний і два наступні, напр. «🔴 нема до 15:30 → 🟢 15:30–19:00 → 🔴 19:00–23:30»."""
+    outs = []
+    for s0, e0 in sorted(o for o in outages if o[1] > now):
+        if outs and s0 <= outs[-1][1]:
+            outs[-1] = (outs[-1][0], max(outs[-1][1], e0))
+        else:
+            outs.append((s0, e0))
+    if not outs:
+        return ""
+    f = lambda t: t.astimezone(KYIV).strftime("%H:%M")
+    segs = []                                     # (світло_є, початок, кінець|None)
+    cur_t = now
+    if outs[0][0] <= now:
+        segs.append((False, now, outs[0][1])); cur_t = outs[0][1]; outs = outs[1:]
+    for s0, e0 in outs:
+        if s0 > cur_t:
+            segs.append((True, cur_t, s0))
+        segs.append((False, s0, e0)); cur_t = e0
+    segs.append((True, cur_t, None))
+    out = []
+    for i, (lit, a, b) in enumerate(segs[:n]):
+        ic = "🟢" if lit else "🔴"
+        if i == 0:
+            out.append(f"{ic} {'є світло' if lit else 'нема світла'} до {f(b)}" if b else f"{ic} є світло")
+        else:
+            out.append(f"{ic} {f(a)}–{f(b)}" if b else f"{ic} з {f(a)}")
+    return " → ".join(out)
+
+
 def notify(text, buttons=True):
     """Сповіщення в ntfy (JSON, щоб працювала кирилиця). До кожного — кнопки керування з телефона."""
     topic = os.environ.get("NTFY_TOPIC", "").strip()
     if not topic:
         return
+    if _SCHED:
+        text = text + "\n" + _SCHED
     msg = {"topic": topic, "message": text}
     if buttons:
         cmd = "https://ntfy.sh/" + topic + "-cmd"
@@ -274,6 +332,8 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
     outages, have_today = build_outages(data, cfg["queue"], now)
     off_b, on_a = timedelta(minutes=cfg["off_before_min"]), timedelta(minutes=cfg["on_after_min"])
     cut = current_cut(outages, now, off_b, on_a)
+    global _SCHED
+    _SCHED = sched_line(outages, now)
     ff = cfg.get("force_allow_from")                # світло дали раніше за графік: тримаємо вимкненим до ff (+15 хв), далі дозвіл
     if cut and ff and now < datetime.fromisoformat(ff) and cfg.get("force_allow_until"):
         cut = (cut[0], cut[1], datetime.fromisoformat(ff))
@@ -294,6 +354,14 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
         state["panic_until"] = None
         print("КНОПКА: дозволити знову.")
         notify("✅ Кнопка: обмеження знято, далі працюю за графіком")
+    if cmd in ("off", "on"):
+        # кнопка = явна команда: ручний режим скидається, далі розетки знову за графіком (або «вимкнути все»)
+        for dv in state["devices"].values():
+            if dv.pop("manual", None) is not None:
+                dv["restored"] = False
+                dv["tries"], dv["last_try"], dv["cut_id"] = 0, None, dv.get("cut_id") or "reset"
+            for k in ("last_cmd", "last_cmd_at", "confirmed", "man_warned"):
+                dv.pop(k, None)
     pu = state.get("panic_until")
     if pu and now < datetime.fromisoformat(pu):
         cut = ("panic:" + pu, datetime.fromisoformat(pu))
@@ -383,8 +451,8 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
         if st is None:
             rows.append([now.isoformat(), did, name, "offline", "", "", "", ""])
             summary.append(f"{name}: НЕ НА ЗВ'ЯЗКУ")
-            if cut and controlled and dev.get("force_off"):
-                ok = cloud.command(did, "switch_1", False)
+            if cut and controlled and dev.get("force_off") and not ds.get("manual"):
+                ok = _sw(cloud, ds, did, "switch_1", False, now)
                 print(f"  {name}: офлайн, але шлю вимкнення ({'ok' if ok else 'ПОМИЛКА'})")
             continue
         code = switch_code(st)
@@ -407,6 +475,32 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                 ds["relay_done"] = True
                 print(f"  {name}: relay_status -> off")
 
+        # РУЧНЕ втручання важливіше за графік: якщо розетку перемкнули не ми — більше її не чіпаємо, лише повідомляємо
+        man = ds.get("manual")
+        exp = _expected(ds, now)
+        if man is None and exp is not None:
+            if is_on == exp:
+                ds["confirmed"] = True
+            elif ds.get("confirmed") and ds.get("last_cmd_at") and now - datetime.fromisoformat(ds["last_cmd_at"]) >= timedelta(minutes=2):
+                man = ds["manual"] = {"on": bool(is_on), "since": now.isoformat()}
+                if ds.get("cd_pending"):                 # скасувати таймер у розетці, щоб він не перебив ручне рішення
+                    cloud.command(did, "countdown_1", 0)
+                    ds["cd_pending"], ds["cd_target"] = False, None
+                extra = " Світла нема, тож вона НЕ вимкнеться сама." if (cut and is_on) else ""
+                if cut and is_on:
+                    ds["man_warned"] = cut[0]
+                notify(f"✋ {name}: помічено РУЧНЕ втручання ({'увімкнено' if is_on else 'вимкнено'} вручну). "
+                       f"Більше цю розетку не чіпаю — лишається як ти поставив.{extra} "
+                       f"Повернути під графік: кнопка «Дозволити знову».")
+        if man is not None:
+            man["on"] = bool(is_on)
+            summary[-1] += " [РУЧНИЙ РЕЖИМ]"
+            if cut and is_on and ds.get("man_warned") != cut[0]:
+                ds["man_warned"] = cut[0]
+                notify(f"⚠️ {name}: світла нема, а розетка увімкнена вручну — НЕ вимикаю (ручний режим). "
+                       f"Вимкни руками або натисни «Дозволити знову».")
+            continue
+
         if cut:
             cid = cut[0]
             if ds.get("cut_id") != cid:           # нове вікно відключення
@@ -416,7 +510,7 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
             sent_off = False
             if is_on or (dev.get("force_off") and not cd_fresh):
                 sent_off = True
-                ok = cloud.command(did, code, False)
+                ok = _sw(cloud, ds, did, code, False, now)
                 print(f"  {name}: вимикаю ({'ok' if ok else 'ПОМИЛКА'})")
                 if is_on and ok:
                     notify(f"🔴 {name}: ВИМКНЕНО роботом")
@@ -442,6 +536,7 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                 if cloud.command(did, "countdown_1", 0):
                     ds["cd_pending"] = False
                     ds["cd_target"] = None
+                    ds["last_cmd"], ds["last_cmd_at"], ds["confirmed"] = True, now.isoformat(), True   # увімкнула сама розетка за таймером
             if dev.get("auto_on"):
                 # «будильник на вимкнення» в розетці: сама вимкнеться за off_before_min до наступного відключення
                 nxt = [s0 - off_b for s0, e0 in outages if s0 - off_b > now]
@@ -454,8 +549,9 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                             notify(f"⏰ {name}: розетка сама вимкнеться о {tgt.strftime('%d.%m %H:%M')}", buttons=False)
                         ds["cd_pending"], ds["cd_kind"] = True, "off"
                 elif not is_on and ds.get("cd_pending") and ds.get("cd_kind") == "off":
-                    if cloud.command(did, "countdown_1", 0):     # вимкнули руками — скасувати, щоб не ввімкнулась сама
+                    if cloud.command(did, "countdown_1", 0):     # вимкнулась (таймером) — відлік закрити
                         ds["cd_pending"], ds["cd_target"] = False, None
+                        ds["last_cmd"], ds["last_cmd_at"], ds["confirmed"] = False, now.isoformat(), True
             if ds.get("cut_id") and not ds.get("restored"):
                 if ds.get("was_on") or dev.get("auto_on"):
                     # вмикаємо й ПЕРЕВІРЯЄМО: команда могла загубитись (слабкий Wi-Fi), тому повторюємо, поки хмара не покаже «вкл»
@@ -479,7 +575,7 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
                         continue
                     ds["tries"] = ds.get("tries", 0) + 1
                     ds["last_try"] = now.isoformat()
-                    ok = cloud.command(did, code, True)
+                    ok = _sw(cloud, ds, did, code, True, now)
                     print(f"  {name}: вмикаю після відключення, спроба {ds['tries']} ({'ok' if ok else 'ПОМИЛКА'})")
                     if first and ok:
                         notify(f"🟢 {name}: УВІМКНЕНО роботом після світла")
