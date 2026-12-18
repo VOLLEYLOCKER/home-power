@@ -478,6 +478,18 @@ def run(now, state_dir, cloud, cfg, dry=False, schedule=None):
         # РУЧНЕ втручання важливіше за графік: якщо розетку перемкнули не ми — більше її не чіпаємо, лише повідомляємо
         man = ds.get("manual")
         exp = _expected(ds, now)
+        prev_on, ds["prev_on"] = ds.get("prev_on"), bool(is_on)
+        if man is None and cut and is_on and prev_on is False and ds.get("last_cmd") is not True:
+            tg = ds.get("cd_target")
+            timer_due = bool(ds.get("cd_pending") and tg and abs(now - datetime.fromisoformat(tg)) <= timedelta(minutes=6))
+            if not timer_due:                           # була вимкнена, світла нема, ми її не вмикали -> це руки
+                man = ds["manual"] = {"on": True, "since": now.isoformat()}
+                if ds.get("cd_pending"):
+                    cloud.command(did, "countdown_1", 0)
+                    ds["cd_pending"], ds["cd_target"] = False, None
+                ds["man_warned"] = cut[0]
+                notify(f"✋ {name}: помічено РУЧНЕ втручання (увімкнено вручну). Світла нема, тож вона НЕ вимкнеться сама. "
+                       f"Більше цю розетку не чіпаю — лишається як ти поставив. Повернути під графік: кнопка «Дозволити знову».")
         if man is None and exp is not None:
             if is_on == exp:
                 ds["confirmed"] = True
