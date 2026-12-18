@@ -66,8 +66,8 @@
    "last_try": null,
    "last_cmd": false,
    "last_cmd_at": "2026-12-18T15:31:32.117954+02:00",
-   "confirmed": false,
-   "prev_on": true
+   "confirmed": true,
+   "prev_on": false
   },
   "bfcf8d029ddb643a940bax": {}
  },
@@ -77,7 +77,7 @@
    "bf17f801d08495a5644cds": 219.2,
    "bf8298e71c215b7391sbr3": 221.1,
    "bf88f44fd2f19e1539nbjh": 220.3,
-   "bf704dab6411e7005ehksz": 220.3,
+   "bf704dab6411e7005ehksz": 219.6,
    "bfcf8d029ddb643a940bax": 220.3
   },
   "on_since": null,
@@ -87,7 +87,7 @@
   "st_cnt": 5,
   "station_since": "2026-12-18T10:06:52.863120+02:00"
  },
- "last_log": "2026-12-18T15:31:32.117954+02:00",
+ "last_log": "2026-12-18T15:36:28.030028+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-18T08:33:23.819070+02:00",
  "vcut": null,
@@ -101,5 +101,5 @@
  "diag3": true,
  "diag4": true,
  "quota_notified": false,
- "last_full": "2026-12-18T15:31:32.117954+02:00"
+ "last_full": "2026-12-18T15:36:28.030028+02:00"
 }
