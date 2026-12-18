@@ -14,7 +14,7 @@
    "prev_on": false,
    "last_cmd": false,
    "last_cmd_at": "2026-12-19T00:46:39.982321+02:00",
-   "confirmed": false
+   "confirmed": true
   },
   "bf17f801d08495a5644cds": {
    "cut_id": "2026-12-19T00:45:00+02:00",
@@ -29,7 +29,7 @@
    "cd_at": "2026-12-19T00:46:39.982321+02:00",
    "last_cmd": false,
    "last_cmd_at": "2026-12-19T00:46:39.982321+02:00",
-   "confirmed": false,
+   "confirmed": true,
    "prev_on": false
   },
   "bf8298e71c215b7391sbr3": {
@@ -45,7 +45,7 @@
    "cd_at": "2026-12-19T00:46:39.982321+02:00",
    "last_cmd": false,
    "last_cmd_at": "2026-12-19T00:46:39.982321+02:00",
-   "confirmed": false,
+   "confirmed": true,
    "prev_on": false
   },
   "bf88f44fd2f19e1539nbjh": {
@@ -64,10 +64,10 @@
    "restored": false,
    "tries": 0,
    "last_try": null,
-   "prev_on": true,
+   "prev_on": false,
    "last_cmd": false,
    "last_cmd_at": "2026-12-19T00:46:39.982321+02:00",
-   "confirmed": false
+   "confirmed": true
   },
   "bfcf8d029ddb643a940bax": {}
  },
@@ -77,17 +77,17 @@
    "bf17f801d08495a5644cds": 216.1,
    "bf8298e71c215b7391sbr3": 218.8,
    "bf88f44fd2f19e1539nbjh": 224.3,
-   "bf704dab6411e7005ehksz": 226.2,
+   "bf704dab6411e7005ehksz": 228.7,
    "bfcf8d029ddb643a940bax": 222.7
   },
   "on_since": "2026-12-19T00:46:39.982321+02:00",
   "no_grid_since": "2026-12-18T10:06:52.863120+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-19T00:46:39.982321+02:00",
+  "last_ev_on": "2026-12-19T00:51:31.292098+02:00",
   "st_cnt": 0,
   "station_since": null
  },
- "last_log": "2026-12-19T00:46:39.982321+02:00",
+ "last_log": "2026-12-19T00:51:31.292098+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-18T22:48:52.469982+02:00",
  "vcut": null,
@@ -101,5 +101,5 @@
  "diag3": true,
  "diag4": true,
  "quota_notified": false,
- "last_full": "2026-12-19T00:46:39.982321+02:00"
+ "last_full": "2026-12-19T00:51:31.292098+02:00"
 }
