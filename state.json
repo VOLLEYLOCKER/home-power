@@ -83,6 +83,5 @@
  "panic_until": null,
  "diag3": true,
  "diag4": true,
- "quota_notified": false,
- "last_full": "2026-12-18T06:31:12.108235+02:00"
+ "quota_notified": false
 }
