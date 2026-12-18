@@ -84,7 +84,7 @@
   "st_cnt": 0,
   "station_since": null
  },
- "last_log": "2026-12-19T00:04:33.682527+02:00",
+ "last_log": "2026-12-19T00:09:28.243501+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-18T22:48:52.469982+02:00",
  "vcut": null,
@@ -98,5 +98,5 @@
  "diag3": true,
  "diag4": true,
  "quota_notified": false,
- "last_full": "2026-12-19T00:04:33.682527+02:00"
+ "last_full": "2026-12-19T00:09:28.243501+02:00"
 }
