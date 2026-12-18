@@ -14,9 +14,9 @@
    "last_cmd": false,
    "last_cmd_at": "2026-12-18T17:16:37.015135+02:00",
    "confirmed": false,
-   "prev_on": true,
+   "prev_on": false,
    "manual": {
-    "on": true,
+    "on": false,
     "since": "2026-12-18T17:21:31.041995+02:00"
    },
    "man_warned": "2026-12-18T17:15:00+02:00"
@@ -31,10 +31,10 @@
    "tries": 0,
    "last_try": null,
    "cd_kind": "on",
-   "cd_at": "2026-12-18T17:16:37.015135+02:00",
+   "cd_at": "2026-12-18T19:31:30.420311+02:00",
    "last_cmd": false,
-   "last_cmd_at": "2026-12-18T17:16:37.015135+02:00",
-   "confirmed": true,
+   "last_cmd_at": "2026-12-18T19:31:30.420311+02:00",
+   "confirmed": false,
    "prev_on": false
   },
   "bf8298e71c215b7391sbr3": {
@@ -47,10 +47,10 @@
    "tries": 0,
    "last_try": null,
    "cd_kind": "on",
-   "cd_at": "2026-12-18T17:16:37.015135+02:00",
+   "cd_at": "2026-12-18T19:31:30.420311+02:00",
    "last_cmd": false,
-   "last_cmd_at": "2026-12-18T17:16:37.015135+02:00",
-   "confirmed": true,
+   "last_cmd_at": "2026-12-18T19:31:30.420311+02:00",
+   "confirmed": false,
    "prev_on": false
   },
   "bf88f44fd2f19e1539nbjh": {
@@ -83,21 +83,21 @@
  },
  "grid": {
   "volt": {
-   "bf9f8c99ac8efc251eii9s": 218.8,
-   "bf17f801d08495a5644cds": 208.4,
-   "bf8298e71c215b7391sbr3": 211.2,
+   "bf9f8c99ac8efc251eii9s": 224.8,
+   "bf17f801d08495a5644cds": 218.8,
+   "bf8298e71c215b7391sbr3": 221.1,
    "bf88f44fd2f19e1539nbjh": 204.7,
    "bf704dab6411e7005ehksz": 214.7,
    "bfcf8d029ddb643a940bax": 216.5
   },
-  "on_since": "2026-12-18T15:38:25.883816+02:00",
+  "on_since": null,
   "no_grid_since": "2026-12-18T10:06:52.863120+02:00",
   "no_grid": false,
   "last_ev_on": "2026-12-18T17:31:36.358979+02:00",
-  "st_cnt": 0,
-  "station_since": null
+  "st_cnt": 1,
+  "station_since": "2026-12-18T19:31:30.420311+02:00"
  },
- "last_log": "2026-12-18T17:31:36.358979+02:00",
+ "last_log": "2026-12-18T19:31:30.420311+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-18T15:58:54.171981+02:00",
  "vcut": null,
@@ -111,5 +111,5 @@
  "diag3": true,
  "diag4": true,
  "quota_notified": false,
- "last_full": "2026-12-18T17:31:36.358979+02:00"
+ "last_full": "2026-12-18T19:31:30.420311+02:00"
 }
