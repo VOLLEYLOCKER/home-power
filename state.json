@@ -1,25 +1,20 @@
 {
  "devices": {
   "bf9f8c99ac8efc251eii9s": {
-   "cut_id": "2026-12-19T00:45:00+02:00",
+   "cut_id": "2026-12-19T09:45:00+02:00",
    "was_on": true,
    "restored": false,
    "relay_done": true,
-   "cd_target": null,
-   "cd_pending": false,
+   "cd_target": "2026-12-19T17:45:00+02:00",
+   "cd_pending": true,
    "tries": 0,
    "last_try": null,
    "cd_kind": "on",
-   "cd_at": "2026-12-19T06:55:55.051177+02:00",
+   "cd_at": "2026-12-19T09:57:52.053447+02:00",
    "prev_on": false,
    "last_cmd": false,
-   "last_cmd_at": "2026-12-19T06:55:55.051177+02:00",
-   "confirmed": true,
-   "manual": {
-    "on": false,
-    "since": "2026-12-19T07:11:34.043293+02:00"
-   },
-   "man_warned": "2026-12-19T09:45:00+02:00"
+   "last_cmd_at": "2026-12-19T09:57:52.053447+02:00",
+   "confirmed": false
   },
   "bf17f801d08495a5644cds": {
    "cut_id": "2026-12-19T09:45:00+02:00",
@@ -32,9 +27,6 @@
    "last_try": null,
    "cd_kind": "on",
    "cd_at": "2026-12-19T09:46:37.827589+02:00",
-   "last_cmd": false,
-   "last_cmd_at": "2026-12-19T09:46:37.827589+02:00",
-   "confirmed": true,
    "prev_on": false
   },
   "bf8298e71c215b7391sbr3": {
@@ -48,9 +40,6 @@
    "last_try": null,
    "cd_kind": "on",
    "cd_at": "2026-12-19T09:46:37.827589+02:00",
-   "last_cmd": false,
-   "last_cmd_at": "2026-12-19T09:46:37.827589+02:00",
-   "confirmed": true,
    "prev_on": false
   },
   "bf88f44fd2f19e1539nbjh": {
@@ -69,10 +58,7 @@
    "restored": false,
    "tries": 0,
    "last_try": null,
-   "prev_on": false,
-   "last_cmd": false,
-   "last_cmd_at": "2026-12-19T09:46:37.827589+02:00",
-   "confirmed": true
+   "prev_on": false
   },
   "bfcf8d029ddb643a940bax": {}
  },
@@ -98,7 +84,8 @@
  "vcut": null,
  "cmd_seen": [
   "8MGsCqr4WK2l",
-  "MfBTbvTz1L27"
+  "MfBTbvTz1L27",
+  "M2JrX47LSEzO"
  ],
  "btn_hello": true,
  "probed2": true,
@@ -106,5 +93,5 @@
  "diag3": true,
  "diag4": true,
  "quota_notified": false,
- "last_full": "2026-12-19T09:56:31.754666+02:00"
+ "last_full": "2026-12-19T09:57:52.053447+02:00"
 }
