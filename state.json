@@ -14,7 +14,7 @@
    "prev_on": false,
    "last_cmd": false,
    "last_cmd_at": "2026-12-19T17:25:45.326323+02:00",
-   "confirmed": false
+   "confirmed": true
   },
   "bf17f801d08495a5644cds": {
    "cut_id": "2026-12-19T09:45:00+02:00",
@@ -30,7 +30,7 @@
    "prev_on": false,
    "last_cmd": false,
    "last_cmd_at": "2026-12-19T17:25:45.326323+02:00",
-   "confirmed": false
+   "confirmed": true
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
@@ -46,7 +46,7 @@
    "prev_on": false,
    "last_cmd": false,
    "last_cmd_at": "2026-12-19T17:25:45.326323+02:00",
-   "confirmed": false
+   "confirmed": true
   },
   "bf88f44fd2f19e1539nbjh": {
    "cut_id": "2026-12-19T09:45:00+02:00",
@@ -75,21 +75,21 @@
  },
  "grid": {
   "volt": {
-   "bf9f8c99ac8efc251eii9s": 224.0,
-   "bf17f801d08495a5644cds": 219.2,
-   "bf8298e71c215b7391sbr3": 220.0,
-   "bf88f44fd2f19e1539nbjh": 219.2,
-   "bf704dab6411e7005ehksz": 220.3,
-   "bfcf8d029ddb643a940bax": 220.0
+   "bf9f8c99ac8efc251eii9s": 212.7,
+   "bf17f801d08495a5644cds": 207.0,
+   "bf8298e71c215b7391sbr3": 209.5,
+   "bf88f44fd2f19e1539nbjh": 208.8,
+   "bf704dab6411e7005ehksz": 209.7,
+   "bfcf8d029ddb643a940bax": 201.3
   },
-  "on_since": null,
+  "on_since": "2026-12-19T17:31:11.492503+02:00",
   "no_grid_since": "2026-12-19T12:02:34.446471+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-19T09:56:31.754666+02:00",
-  "st_cnt": 3,
-  "station_since": "2026-12-19T12:02:34.446471+02:00"
+  "last_ev_on": "2026-12-19T17:31:11.492503+02:00",
+  "st_cnt": 0,
+  "station_since": null
  },
- "last_log": "2026-12-19T17:25:45.326323+02:00",
+ "last_log": "2026-12-19T17:31:11.492503+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-19T07:31:48.153630+02:00",
  "vcut": null,
@@ -104,5 +104,5 @@
  "diag3": true,
  "diag4": true,
  "quota_notified": false,
- "last_full": "2026-12-19T17:25:45.326323+02:00"
+ "last_full": "2026-12-19T17:31:11.492503+02:00"
 }
