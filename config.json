@@ -1,7 +1,7 @@
 {
   "queue": "GPV17.1",
-  "off_before_min": 15,
-  "on_after_min": 15,
+  "off_before_min": 5,
+  "on_after_min": 5,
   "set_relay_status_off": true,
   "restore_per_run": 1,
   "devices": [
@@ -62,7 +62,5 @@
     "bf8298e71c215b7391sbr3",
     "bf704dab6411e7005ehksz"
   ],
-  "use_voltage": false,
-  "force_allow_from": "2026-12-18T22:46:00+02:00",
-  "force_allow_until": "2026-12-19T00:45:00+02:00"
+  "use_voltage": false
 }
