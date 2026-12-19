@@ -78,16 +78,16 @@
    "bf8298e71c215b7391sbr3": 215.5,
    "bf88f44fd2f19e1539nbjh": 213.5,
    "bf704dab6411e7005ehksz": 215.5,
-   "bfcf8d029ddb643a940bax": 220.0
+   "bfcf8d029ddb643a940bax": 217.3
   },
   "on_since": null,
   "no_grid_since": "2026-12-19T03:01:28.447278+02:00",
   "no_grid": false,
   "last_ev_on": "2026-12-19T01:01:45.671816+02:00",
-  "st_cnt": 2,
+  "st_cnt": 3,
   "station_since": "2026-12-19T03:01:28.447278+02:00"
  },
- "last_log": "2026-12-19T07:01:26.142003+02:00",
+ "last_log": "2026-12-19T07:06:34.678077+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-18T22:48:52.469982+02:00",
  "vcut": null,
@@ -101,5 +101,5 @@
  "diag3": true,
  "diag4": true,
  "quota_notified": false,
- "last_full": "2026-12-19T07:01:26.142003+02:00"
+ "last_full": "2026-12-19T07:06:34.678077+02:00"
 }
