@@ -246,7 +246,7 @@ class MainActivity : Activity() {
         r.addView(tv(hm(v.ts), 12f, SEC))
         st.addView(r)
         if (!v.ok && v.outStart > 0) st.addView(tv("Без світла вже " + dur(now() - v.outStart), 13f, RED))
-        val link = if (viewMode) (if (age > 1500) "Дані застарілі: ${dur(age)} тому" else "Дані від станції (оновлюються раз на 10 хв)")
+        val link = if (viewMode) (if (lanOk()) (if (age > 30) "Станція не відповідає: ${dur(age)} тому" else (if (Shared.viaTs) "Онлайн через Tailscale (кожні кілька секунд)" else "Онлайн по Wi-Fi (кожні кілька секунд)")) else if (age > 1500) "Дані застарілі: ${dur(age)} тому" else "Через інтернет: оновлюється раз на 10 хв. Вдома по Wi-Fi або з Tailscale — щосекунди")
         else (if (age > 10) "Немає зв'язку з модулем (${dur(age)})" else "Зв'язок з модулем є")
         st.addView(tv(link, 12f, SEC))
         col.addView(st)
