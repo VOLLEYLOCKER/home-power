@@ -62,5 +62,6 @@
     "bf8298e71c215b7391sbr3",
     "bf704dab6411e7005ehksz"
   ],
-  "use_voltage": false
+  "use_voltage": false,
+  "enabled": false
 }

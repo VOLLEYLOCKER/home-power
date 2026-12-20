@@ -623,6 +623,9 @@ def main():
     ap.add_argument("--show-outages", action="store_true")
     a = ap.parse_args()
     cfg = load_config()
+    if cfg.get("enabled") is False:
+        print("Робота вимкнено (керує застосунок GridGuard). Хмару Tuya не чіпаю.")
+        return
     now = datetime.fromisoformat(a.now) if a.now else datetime.now(KYIV)
     if a.show_outages:
         data, _ = fetch_schedule(a.state_dir)

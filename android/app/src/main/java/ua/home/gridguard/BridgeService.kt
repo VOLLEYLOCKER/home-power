@@ -55,6 +55,11 @@ class BridgeService : Service() {
     private var lowCnt = 0
     private var highCnt = 0
     private var cutByApp = false
+    private val wasOn = HashSet<String>()      // що було ввімкнено перед вимкненням — його і вмикаємо назад
+    private val cutOk = HashSet<String>()      // що вже вимкнули в цьому відключенні
+    private var cutUntil = 0L                  // кінець відключення за графіком (мс)
+    private var preCutFor = 0L                 // початок відключення, для якого вже вимикали наперед
+    private var lastSched = 0L
     private val restoreJobs = ArrayList<Runnable>()
     private var lastNotif = 0L
     private var tickN = 0
@@ -92,6 +97,8 @@ class BridgeService : Service() {
         val p = getSharedPreferences("cfg", Context.MODE_PRIVATE)
         mac = p.getString("mac", mac)!!.trim().uppercase()
         autoCut = p.getBoolean("autocut", true)
+        cutByApp = p.getBoolean("cutbyapp", false); cutUntil = p.getLong("cutuntil", 0); preCutFor = p.getLong("precutfor", 0)
+        synchronized(wasOn) { wasOn.clear(); wasOn.addAll(p.getStringSet("wason", emptySet()) ?: emptySet()) }
         db = Db.get(this)
         capWh = p.getString("cap", "2800")!!.toDoubleOrNull() ?: 2800.0
         topic = p.getString("topic", "") ?: ""
@@ -217,6 +224,7 @@ class BridgeService : Service() {
     private val tick = object : Runnable {
         override fun run() {
             try { poll() } catch (e: Exception) { Shared.log("poll: " + e.message) }
+            try { scheduleCheck(System.currentTimeMillis()) } catch (e: Exception) { Shared.log("графік: " + e.message) }
             h.postDelayed(this, 1000)
         }
     }
@@ -348,16 +356,78 @@ class BridgeService : Service() {
         for (d in Devices.list(this).filter { it.cut }) cutWithRetry(t, d, 0)
     }
 
-    /** Вимикає розетку; якщо не вдалось (offline) — повторює через 1, 3 і 8 хв, поки світла немає. */
+    private fun saveCutState() {
+        getSharedPreferences("cfg", MODE_PRIVATE).edit()
+            .putBoolean("cutbyapp", cutByApp).putStringSet("wason", HashSet(wasOn)).putLong("cutuntil", cutUntil).putLong("precutfor", preCutFor).apply()
+    }
+
+    /** Вимикає розетку; якщо не вдалось (offline) — повторює через 1, 3 і 8 хв, поки триває відключення. */
     private fun cutWithRetry(t: Tuya, d: Devices.Dev, attempt: Int) {
         thread {
+            synchronized(wasOn) { if (cutOk.contains(d.id)) return@thread }
+            val before: Boolean? = if (attempt == 0 && TuyaLocal.hasKey(d.id)) try { t.getSwitch(d.id) } catch (_: Exception) { null } else null
+            if (before == false) {
+                synchronized(wasOn) { cutOk.add(d.id) }
+                Shared.log("${d.name}: вже вимкнена")
+                return@thread
+            }
+            if (attempt == 0) synchronized(wasOn) { wasOn.add(d.id) }
+            saveCutState()
             val err = try { t.setSwitch(d.id, false) } catch (e: Exception) { "виняток " + e.message }
             Shared.log("Вимкнено ${d.name}: " + (err ?: "ок"))
+            if (err == null) { synchronized(wasOn) { cutOk.add(d.id) }; return@thread }
             val delays = longArrayOf(60_000, 180_000, 480_000)
-            if (err != null && attempt < delays.size) {
-                h.postDelayed({ if (Shared.gridOk == false && cutByApp) cutWithRetry(t, d, attempt + 1) }, delays[attempt])
+            if (attempt < delays.size) {
+                h.postDelayed({ if (cutByApp && (Shared.gridOk == false || System.currentTimeMillis() < cutUntil)) cutWithRetry(t, d, attempt + 1) }, delays[attempt])
             }
         }
+    }
+
+    /** Графік ДТЕК: за 5 хв до відключення вимикаємо наперед; якщо світло так і не зникло — вмикаємо після кінця вікна. */
+    private fun scheduleCheck(now: Long) {
+        if (now - lastSched < 10_000) return
+        lastSched = now
+        Schedule.refresh()
+        val t = tuya ?: return
+        if (!autoCut) return
+        val o = Schedule.next(now) ?: return
+        if (now >= o[0] - 5 * 60_000L && now < o[1] && preCutFor != o[0]) {
+            preCutFor = o[0]
+            cutUntil = o[1]
+            cutByApp = true
+            for (r in restoreJobs) h.removeCallbacks(r)
+            restoreJobs.clear()
+            saveCutState()
+            Shared.log("За графіком відключення о ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(o[0]))} — вимикаю розетки наперед")
+            alert("Відключення за графіком скоро — вимикаю важких споживачів")
+            for (d in Devices.list(this).filter { it.cut }) cutWithRetry(t, d, 0)
+        }
+        if (cutByApp && grid != Grid.LOST && cutUntil > 0 && now >= cutUntil + restoreWaitMin * 60_000L && restoreJobs.isEmpty()) {
+            Shared.log("Вікно відключення за графіком минуло — вмикаю розетки")
+            restoreAll(0)
+        }
+    }
+
+    private fun restoreAll(baseMin: Int) {
+        val t = tuya ?: return
+        if (!cutByApp) return
+        val on: Set<String> = synchronized(wasOn) { HashSet(wasOn) }
+        for (d in Devices.list(this).filter { it.cut }) {
+            val m = d.restoreMin ?: continue
+            if (!on.contains(d.id)) continue
+            val r = Runnable {
+                thread {
+                    val err = try { t.setSwitch(d.id, true) } catch (e: Exception) { "виняток " + e.message }
+                    Shared.log("Увімкнено ${d.name}: " + (err ?: "ок"))
+                }
+            }
+            restoreJobs.add(r)
+            h.postDelayed(r, (baseMin + m) * 60_000L)
+        }
+        cutByApp = false
+        cutUntil = 0
+        synchronized(wasOn) { cutOk.clear(); wasOn.clear() }
+        saveCutState()
     }
 
     private fun onRestored() {
@@ -369,19 +439,6 @@ class BridgeService : Service() {
         thread { Net.publish("$tp-alerts", "Світло повернулось. Заряд ≈ ${Shared.soc.toInt()}%", "GridGuard", "default") }
         publish()
         alert("Світло повернулось. Увімкну розетки через $restoreWaitMin хв")
-        val t = tuya ?: return
-        if (!cutByApp) return
-        for (d in Devices.list(this).filter { it.cut }) {
-            val m = d.restoreMin ?: continue
-            val r = Runnable {
-                thread {
-                    val err = try { t.setSwitch(d.id, true) } catch (e: Exception) { "виняток " + e.message }
-                    Shared.log("Увімкнено ${d.name}: " + (err ?: "ок"))
-                }
-            }
-            restoreJobs.add(r)
-            h.postDelayed(r, (restoreWaitMin + m) * 60_000L)
-        }
-        cutByApp = false
+        restoreAll(restoreWaitMin)
     }
 }
