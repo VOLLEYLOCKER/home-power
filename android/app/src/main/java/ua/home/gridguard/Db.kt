@@ -6,22 +6,41 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Історія назавжди: один рядок на хвилину (~15 МБ за рік). */
-class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "gg.db", null, 1) {
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "gg.db", null, 2) {
     class Pt(val ts: Long, val g: Double, val b: Double, val p: Double, val onGrid: Boolean, val soc: Double)
     class Stats(val battWh: Double, val battMin: Int, val outages: Int, val totalWh: Double)
 
     override fun onCreate(d: SQLiteDatabase) {
         d.execSQL("CREATE TABLE m(ts INTEGER PRIMARY KEY, g REAL, b REAL, p REAL, ong INTEGER, soc REAL)")
         d.execSQL("CREATE TABLE ev(s INTEGER PRIMARY KEY, e INTEGER)")
+        d.execSQL("CREATE TABLE sk(ts INTEGER, id TEXT, w REAL, PRIMARY KEY(ts, id))")
     }
 
-    override fun onUpgrade(d: SQLiteDatabase, o: Int, n: Int) {}
+    override fun onUpgrade(d: SQLiteDatabase, o: Int, n: Int) {
+        if (o < 2) d.execSQL("CREATE TABLE IF NOT EXISTS sk(ts INTEGER, id TEXT, w REAL, PRIMARY KEY(ts, id))")
+    }
 
     @Synchronized
     fun addMinute(ts: Long, g: Double, b: Double, p: Double, ong: Boolean, soc: Double) {
         val v = ContentValues()
         v.put("ts", ts); v.put("g", g); v.put("b", b); v.put("p", p); v.put("ong", if (ong) 1 else 0); v.put("soc", soc)
         writableDatabase.insertWithOnConflict("m", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    @Synchronized
+    fun addSkMinute(ts: Long, id: String, w: Double) {
+        val v = ContentValues(); v.put("ts", ts); v.put("id", id); v.put("w", w)
+        writableDatabase.insertWithOnConflict("sk", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    /** (початок інтервалу, id, середня потужність) */
+    @Synchronized
+    fun skRows(from: Long, to: Long, step: Long): List<Triple<Long, String, Double>> {
+        val out = ArrayList<Triple<Long, String, Double>>()
+        val c = readableDatabase.rawQuery("SELECT (ts/$step)*$step, id, AVG(w) FROM sk WHERE ts>=$from AND ts<=$to GROUP BY 1,2 ORDER BY 1", null)
+        while (c.moveToNext()) out.add(Triple(c.getLong(0), c.getString(1), c.getDouble(2)))
+        c.close()
+        return out
     }
 
     @Synchronized
@@ -44,6 +63,10 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "gg.db", null
         val e = readableDatabase.rawQuery("SELECT s,e FROM ev ORDER BY s", null)
         while (e.moveToNext()) { w.beginArray(); w.value(e.getLong(0)); w.value(e.getLong(1)); w.endArray() }
         e.close(); w.endArray()
+        w.name("sk").beginArray()
+        val k = readableDatabase.rawQuery("SELECT ts,id,w FROM sk ORDER BY ts", null)
+        while (k.moveToNext()) { w.beginArray(); w.value(k.getLong(0)); w.value(k.getString(1)); w.value(k.getDouble(2)); w.endArray() }
+        k.close(); w.endArray()
     }
 
     @Synchronized

@@ -9,7 +9,7 @@ import java.net.URLDecoder
 import kotlin.concurrent.thread
 
 /** Маленький сервер станції в домашній мережі: інші телефони вдома беруть дані й керують розетками напряму (без інтернету і хмари). */
-class HubServer(private val topic: String, private val state: () -> JSONObject, private val cmd: (String, Boolean) -> String) {
+class HubServer(private val topic: String, private val state: () -> JSONObject, private val cmd: (String, Boolean) -> String, private val extra: (String, Map<String, String>) -> JSONObject?) {
     @Volatile private var ss: ServerSocket? = null
 
     fun start() {
@@ -37,10 +37,14 @@ class HubServer(private val topic: String, private val state: () -> JSONObject, 
                 val out: JSONObject
                 if (ps["k"] != topic) { code = 403; out = JSONObject().put("err", "bad key") }
                 else {
-                    var r: String? = null
-                    if (path.startsWith("/c")) r = cmd(ps["id"] ?: "", ps["on"] == "1")
-                    out = state()
-                    if (r != null) out.put("r", r)
+                    val route = path.substringBefore('?')
+                    if (route == "/live" || route == "/hist") out = extra(route, ps) ?: JSONObject().put("err", "bad request")
+                    else {
+                        var r: String? = null
+                        if (route == "/c") r = cmd(ps["id"] ?: "", ps["on"] == "1")
+                        out = state()
+                        if (r != null) out.put("r", r)
+                    }
                 }
                 val b = out.toString().toByteArray(Charsets.UTF_8)
                 val os = it.getOutputStream()

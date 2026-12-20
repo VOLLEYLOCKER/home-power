@@ -81,7 +81,12 @@ class BridgeService : Service() {
     private var capWh = 2800.0
     private lateinit var db: Db
     private val sOn = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
-    private val sNext = HashMap<String, Long>()
+    private val sNext = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val devBusy = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private var sampAt = 0L
+    private var skMin = 0L
+    private val skSum = HashMap<String, Double>()
+    private var skN = 0
     private val sBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private var sAt = 0L
     private var server: HubServer? = null
@@ -136,7 +141,7 @@ class BridgeService : Service() {
         Shared.log("Старт. Tuya: " + (if (tuya != null) "є ключі" else "НЕМАЄ ключів") + ", автовимкнення: " + autoCut)
         h.removeCallbacksAndMessages(null)
         server?.stop()
-        server = HubServer(topic, { stateJson() }, { id, on -> runCmd(id, on) }).also { it.start() }
+        server = HubServer(topic, { stateJson() }, { id, on -> runCmd(id, on) }, { route, ps -> extraRoute(route, ps) }).also { it.start() }
         startCmdListener()
         connect()
         h.postDelayed(tick, 1000)
@@ -428,23 +433,51 @@ class BridgeService : Service() {
 
     private fun pollSocks() {
         val now = System.currentTimeMillis()
-        if (now - sAt < 10_000 || !sBusy.compareAndSet(false, true)) return
+        if (now - sAt < 3000) return
         sAt = now
-        thread {
-            try {
-                for (d in Devices.list(this)) {
-                    if (!TuyaLocal.hasKey(d.id)) continue
-                    if ((sNext[d.id] ?: 0L) > System.currentTimeMillis()) continue
+        for (d in Devices.list(this)) {
+            if (!TuyaLocal.hasKey(d.id)) continue
+            if ((sNext[d.id] ?: 0L) > now) continue
+            if (devBusy.putIfAbsent(d.id, true) != null) continue
+            thread {
+                try {
                     val m = TuyaLocal.dps(d.id)
                     val on = m?.get("1") ?: m?.get("switch_1")
-                    if (on == null) { sNext[d.id] = System.currentTimeMillis() + 60_000; sOn.remove(d.id) } else sOn[d.id] = (on == "true")
-                }
-                Shared.socks = Devices.list(this).map { Shared.Sock(it.id, it.name, sOn[it.id], if (sOn[it.id] == true) Shared.watts[it.id] else null, it.cut) }
-                Shared.socksAt = System.currentTimeMillis()
-            } catch (e: Exception) { Shared.log("опит розеток: " + e + " @ " + e.stackTrace.take(2).joinToString(" ")) }
-            sBusy.set(false)
+                    if (on == null) { sNext[d.id] = System.currentTimeMillis() + 30_000; sOn.remove(d.id) } else sOn[d.id] = (on == "true")
+                } catch (e: Exception) { Shared.log("опит ${d.name}: " + e) }
+                devBusy.remove(d.id)
+            }
         }
+        Shared.socks = Devices.list(this).map { Shared.Sock(it.id, it.name, sOn[it.id], if (sOn[it.id] == true) Shared.watts[it.id] else null, it.cut) }
+        Shared.socksAt = now
+        sampleSocks(now)
     }
+
+    /** Кожні 3 с кладемо потужності в кільце, раз на хвилину пишемо середнє в базу. */
+    private fun sampleSocks(now: Long) {
+        if (now - sampAt < 3000) return
+        sampAt = now
+        val devs = Devices.list(this)
+        val w = DoubleArray(devs.size) { i -> val id = devs[i].id; if (sOn[id] == true) (Shared.watts[id] ?: 0.0) else 0.0 }
+        val chg = Shared.chargeW; val inv = Shared.live?.pLoad ?: 0
+        synchronized(Shared.ring) { Shared.ring.add(Shared.Sample(now / 1000, w, chg, inv)); while (Shared.ring.size > 1200) Shared.ring.removeAt(0) }
+        val min = now / 60000
+        if (skMin != min) { flushSk(); skMin = min }
+        for (i in devs.indices) skSum[devs[i].id] = (skSum[devs[i].id] ?: 0.0) + w[i]
+        skSum["_chg"] = (skSum["_chg"] ?: 0.0) + chg
+        skSum["_inv"] = (skSum["_inv"] ?: 0.0) + inv
+        skN++
+    }
+
+    private fun flushSk() {
+        if (skN > 0) { val ts = skMin * 60; try { for ((id, s) in skSum) db.addSkMinute(ts, id, s / skN) } catch (_: Exception) {} }
+        skSum.clear(); skN = 0
+    }
+
+    private fun extraRoute(route: String, ps: Map<String, String>): JSONObject? = try {
+        if (route == "/live") PowerData.toJson(PowerData.live(this, (ps["n"]?.toIntOrNull() ?: 200).coerceIn(10, 1200)))
+        else PowerData.toJson(PowerData.hist(this, ps["f"]!!.toLong(), ps["t"]!!.toLong(), (ps["s"]!!.toLong()).coerceAtLeast(60)))
+    } catch (_: Exception) { null }
 
     /** Команда від іншого телефону: тільки по Wi-Fi, хмару Tuya не чіпаємо. */
     private fun runCmd(id: String, on: Boolean): String {

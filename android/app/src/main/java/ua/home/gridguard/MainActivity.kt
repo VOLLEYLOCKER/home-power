@@ -198,7 +198,7 @@ class MainActivity : Activity() {
         Schedule.refresh()
         if (System.currentTimeMillis() - updAt > 3600_000L) { updAt = System.currentTimeMillis(); thread { Updater.check(applicationContext, false) } }
         h.post(object : Runnable { override fun run() {
-            if ((tabKey() == "Головна" || (viewMode && tabKey() == "Розетки")) && System.currentTimeMillis() - lastTouch > 6000) render(false)
+            if ((tabKey() == "Головна" || tabKey() == "Розетки") && System.currentTimeMillis() - lastTouch > 6000) render(false)
             h.postDelayed(this, 5000) } })
     }
 
@@ -369,52 +369,115 @@ class MainActivity : Activity() {
     }
 
     // ================= РОЗЕТКИ =================
-    private fun sockets(col: LinearLayout) {
-        if (viewMode) { socketsView(col); return }
-        val t = tuya
-        val c = card("Розетки", "Tuya")
-        if (t == null) { c.addView(tv("Введіть ключі Tuya в Налаштуваннях", 13f, SEC)); col.addView(c); return }
-        val devs = Devices.list(this)
-        if (System.currentTimeMillis() - sockAt > 20000) {
-            sockAt = System.currentTimeMillis()
-            for (d in devs) thread { val s = try { t.getSwitch(d.id) } catch (e: Throwable) { Shared.log("Розетка ${d.name}: " + e); null }; h.post { sockState[d.id] = s; if (tabKey() == "Розетки") render(false) } }
+    private fun sockets(col: LinearLayout) { socketsView(col) }
+
+    private val PCOL = intArrayOf(0xFFEF9F27.toInt(), 0xFF378ADD.toInt(), 0xFF63A02A.toInt(), 0xFFE24B4A.toInt(), 0xFFB07CE8.toInt(), 0xFF2FC4B2.toInt(), 0xFFE67E22.toInt(), 0xFFD96EA5.toInt())
+    private val pPeriods = listOf("1 г" to 0, "3 г" to 1, "Сьогодні" to 3, "Доба" to 4, "Тиждень" to 7, "Місяць" to 8)
+    private var pPeriod = 2
+    private var viewLive: PowerData.Series? = null
+    private var histS: PowerData.Series? = null
+    private var histKey = ""
+    private var histAt = 0L
+    private var histBusy = false
+
+    private fun legendRow(color: Int, name: String, value: String): LinearLayout {
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(3), 0, dp(3)) }
+        r.addView(View(this).apply { background = bg(color, 3) }, LinearLayout.LayoutParams(dp(10), dp(10)).apply { setMargins(0, 0, dp(8), 0) })
+        r.addView(tv(name, 13f), LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(tv(value, 13f, SEC))
+        return r
+    }
+
+    private fun powerCards(col: LinearLayout) {
+        val live: PowerData.Series? = if (viewMode) viewLive else PowerData.live(this, 200)
+        val c = card("Споживання онлайн", "останні 10 хв")
+        if (live == null || live.t.size < 2) {
+            c.addView(tv(if (viewMode) "Онлайн-графік працює вдома по Wi-Fi або через Tailscale" else "Збираю дані з розеток…", 13f, SEC))
+        } else {
+            val n = live.t.size; val k = live.w.size
+            var sum = 0.0
+            for (j in 0 until k) sum += live.w[j][n - 1]
+            val chg = live.chg[n - 1]; val inv = live.inv[n - 1]
+            val gridOn = cur()?.ok != false
+            c.addView(tv(if (gridOn) "Дім по розетках: ${sum.toInt()} Вт" else "Дім по розетках: ${sum.toInt()} Вт · інвертор: ${inv.toInt()} Вт", 16f, Color.WHITE, true))
+            if (gridOn && chg > 0) c.addView(tv("Зарядка батарей: ${chg.toInt()} Вт · з мережі разом ≈ ${(sum + chg).toInt()} Вт", 12f, SEC))
+            c.addView(PowerChart(this).apply { s = live; colors = PCOL }, LinearLayout.LayoutParams(-1, dp(190)))
+            for (j in 0 until k) c.addView(legendRow(PCOL[j % PCOL.size], live.names[j], "${live.w[j][n - 1].toInt()} Вт"))
+            if (chg > 0) c.addView(legendRow(0xFF6B7683.toInt(), "Зарядка батарей", "${chg.toInt()} Вт"))
         }
-        for (d in devs) {
-            val st = sockState[d.id]
+        col.addView(c)
+
+        val hc = card("Історія споживання")
+        hc.addView(chipRow(*pPeriods.mapIndexed { i, p -> chip(p.first, i == pPeriod) { pPeriod = i; histKey = ""; render(true) } }.toTypedArray()))
+        val from = periodFrom(pPeriods[pPeriod].second); val to = now()
+        val step = maxOf(60L, (to - from) / 300 / 60 * 60)
+        val key = "$pPeriod"
+        if ((histKey != key || System.currentTimeMillis() - histAt > 30000) && !histBusy) {
+            histBusy = true; histKey = key; histAt = System.currentTimeMillis()
+            thread {
+                val r: PowerData.Series? = try {
+                    if (viewMode) { val j = hubGet("/hist?f=$from&t=$to&s=$step", 15000); if (j != null && j.has("t")) PowerData.fromJson(j) else null }
+                    else PowerData.hist(this, from, to, step)
+                } catch (e: Throwable) { null }
+                h.post { histS = r; histBusy = false; if (tabKey() == "Розетки") render(false) }
+            }
+        }
+        val hs = histS
+        if (hs == null || hs.t.size < 2) {
+            hc.addView(tv(if (histBusy) "Завантажую…" else if (viewMode) "Історія доступна вдома по Wi-Fi або через Tailscale" else "Історія ще збирається (запис іде щохвилини)", 13f, SEC))
+        } else {
+            hc.addView(PowerChart(this).apply { s = hs; colors = PCOL }, LinearLayout.LayoutParams(-1, dp(190)))
+            var total = 0.0
+            for (j in hs.w.indices) {
+                var wh = 0.0
+                for (i in 0 until hs.t.size - 1) wh += hs.w[j][i] * (hs.t[i + 1] - hs.t[i]) / 3600.0
+                total += wh
+                hc.addView(legendRow(PCOL[j % PCOL.size], hs.names[j], kwh(wh)))
+            }
+            hc.addView(tv("Разом по розетках: " + kwh(total), 13f, Color.WHITE, true).apply { setPadding(0, dp(6), 0, 0) })
+        }
+        col.addView(hc)
+    }
+
+    private fun hubToggle(id: String, on: Boolean) {
+        thread {
+            val t = tuya
+            val err = try { if (t != null) t.setSwitch(id, on) else if (TuyaLocal.setSwitch(id, on)) null else "розетка не відповідає по Wi-Fi" } catch (e: Throwable) { "виняток " + e }
+            if (err != null) { Shared.log("Розетка: $err"); h.post { Toast.makeText(this, "Помилка: $err", Toast.LENGTH_LONG).show() } }
+            h.post { render(false) }
+        }
+    }
+
+    private fun lanOk() = viewMode && (Shared.hubIp.isNotEmpty() || Shared.tsIp.isNotEmpty()) && System.currentTimeMillis() - lanFail > 60000
+
+    private fun socketsView(col: LinearLayout) {
+        powerCards(col)
+        val c = card("Розетки", if (!viewMode) "по Wi-Fi вдома" else if (!lanOk()) "через інтернет" else if (Shared.viaTs) "Tailscale" else "по Wi-Fi вдома")
+        val ss = Shared.socks
+        if (ss.isEmpty()) { c.addView(tv(if (viewMode) Shared.remoteErr.ifEmpty { "Чекаю дані від станції…" } else "Чекаю дані розеток (потрібні ключі Tuya і запущена станція)", 13f, SEC)); col.addView(c); return }
+        for (d in ss) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
             val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            names.addView(tv(d.name, 15f)); val w = Shared.watts[d.id]
-            names.addView(tv(when (st) { true -> "увімкнено"; false -> "вимкнено"; null -> "стан невідомий" } + (if (w != null && st == true) " · ${w.toInt()} Вт" else ""), 12f, if (st == true) GRN else SEC))
+            names.addView(tv(d.name, 15f))
+            names.addView(tv(when (d.on) { true -> "увімкнено"; false -> "вимкнено"; null -> "стан невідомий" } + (if (d.w != null && d.on == true) " · ${d.w.toInt()} Вт" else ""), 12f, if (d.on == true) GRN else SEC))
             row.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
-            val sw = Switch(this).apply {
-                isChecked = st == true
-                setOnClickListener {
-                    val want = isChecked
-                    thread {
-                        val err = try { t.setSwitch(d.id, want) } catch (e: Throwable) { "виняток " + e }
-                        h.post {
-                            if (err != null) { Toast.makeText(this@MainActivity, "Помилка: $err", Toast.LENGTH_LONG).show(); Shared.log("Розетка ${d.name}: $err") }
-                            else sockState[d.id] = want
-                            sockAt = 0; render(false)
-                        }
-                    }
-                }
-            }
-            row.addView(sw); c.addView(row)
+            row.addView(Switch(this).apply { isChecked = d.on == true; setOnClickListener { if (viewMode) sendCmd(d.id, isChecked) else hubToggle(d.id, isChecked) } })
+            c.addView(row)
         }
         col.addView(c)
         val bc = card()
         bc.addView(Button(this).apply {
-            text = "Вимкнути все важке"; setOnClickListener {
-                for (d in devs.filter { it.cut }) thread { val e = try { t.setSwitch(d.id, false) } catch (x: Throwable) { "виняток " + x }; h.post { if (e == null) sockState[d.id] = false; render(false) } }
-            }
+            text = "Вимкнути все важке"
+            setOnClickListener { if (viewMode) sendCmd("all", false) else for (d in Devices.list(this@MainActivity).filter { it.cut }) hubToggle(d.id, false) }
         })
         bc.addView(Button(this).apply {
-            text = "Увімкнути важке по черзі (кожні 5 хв)"; setOnClickListener {
-                Devices.planRestore(this@MainActivity, 0)
-                Toast.makeText(this@MainActivity, "Увімкну по одній: зараз, +5, +10, +15 хв", Toast.LENGTH_LONG).show()
+            text = "Увімкнути важке по черзі (кожні 5 хв)"
+            setOnClickListener {
+                if (viewMode) sendCmd("seq", true)
+                else { Devices.planRestore(this@MainActivity, 0); Toast.makeText(this@MainActivity, "Увімкну по одній: зараз, +5, +10, +15, +20 хв", Toast.LENGTH_LONG).show() }
             }
         })
+        if (viewMode && !lanOk()) bc.addView(tv("Поза домом команда йде через інтернет — виконується за 5–15 секунд.", 12f, SEC))
         col.addView(bc)
     }
 
@@ -535,28 +598,6 @@ class MainActivity : Activity() {
 
     // ================= ПЕРЕГЛЯД (дружина) =================
 
-    private fun lanOk() = (Shared.hubIp.isNotEmpty() || Shared.tsIp.isNotEmpty()) && System.currentTimeMillis() - lanFail > 60000
-
-    private fun socketsView(col: LinearLayout) {
-        val c = card("Розетки", if (!lanOk()) "через інтернет" else if (Shared.viaTs) "Tailscale" else "по Wi-Fi вдома")
-        val ss = Shared.socks
-        if (ss.isEmpty()) { c.addView(tv(Shared.remoteErr.ifEmpty { "Чекаю дані від станції…" }, 13f, SEC)); col.addView(c); return }
-        for (d in ss) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
-            val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            names.addView(tv(d.name, 15f))
-            names.addView(tv(when (d.on) { true -> "увімкнено"; false -> "вимкнено"; null -> "стан невідомий" } + (if (d.w != null && d.on == true) " · ${d.w.toInt()} Вт" else ""), 12f, if (d.on == true) GRN else SEC))
-            row.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(Switch(this).apply { isChecked = d.on == true; setOnClickListener { sendCmd(d.id, isChecked) } })
-            c.addView(row)
-        }
-        col.addView(c)
-        val bc = card()
-        bc.addView(Button(this).apply { text = "Вимкнути все важке"; setOnClickListener { sendCmd("all", false) } })
-        bc.addView(Button(this).apply { text = "Увімкнути важке по черзі (кожні 5 хв)"; setOnClickListener { sendCmd("seq", true) } })
-        if (!lanOk()) bc.addView(tv("Поза домом команда йде через інтернет — виконується за 5–15 секунд.", 12f, SEC))
-        col.addView(bc)
-    }
 
     private fun hubGet(path: String, readMs: Int): JSONObject? {
         if (Shared.hubIp.isEmpty()) Shared.hubIp = prefs.getString("hubip", "") ?: ""
@@ -627,7 +668,11 @@ class MainActivity : Activity() {
             var done = false
             if (lanOk()) {
                 val j = hubGet("/s", 6000)
-                if (j != null && j.has("t")) { parseRemote(j); done = true } else lanFail = System.currentTimeMillis()
+                if (j != null && j.has("t")) {
+                    parseRemote(j); done = true
+                    val lj = hubGet("/live?n=200", 6000)
+                    if (lj != null && lj.has("t")) try { viewLive = PowerData.fromJson(lj) } catch (_: Exception) {}
+                } else lanFail = System.currentTimeMillis()
             }
             if (!done || System.currentTimeMillis() - ntfyAt > 600_000) {
                 try {

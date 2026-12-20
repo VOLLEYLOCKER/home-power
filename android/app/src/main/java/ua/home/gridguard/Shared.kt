@@ -22,6 +22,10 @@ object Shared {
     @Volatile var loadAvg: Double = 0.0    // згладжене навантаження, Вт
     @Volatile var remote: Remote? = null
     @Volatile var remoteErr: String = ""
+    class Sample(val ts: Long, val w: DoubleArray, val chg: Int, val inv: Int)
+    /** Останні ~години: потужність кожної розетки кожні 3 с (станція). */
+    val ring = ArrayList<Sample>()
+
     /** Розетка для показу: on/w можуть бути null (невідомо). */
     class Sock(val id: String, val name: String, val on: Boolean?, val w: Double?, val cut: Boolean)
     /** Станція — локальний опит, перегляд — те, що прийшло від станції. */

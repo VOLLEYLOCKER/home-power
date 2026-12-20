@@ -72,6 +72,11 @@ object Backup {
                     }
                     r.endArray()
                 }
+                n == "sk" -> db.inTx {
+                    r.beginArray()
+                    while (r.hasNext()) { r.beginArray(); val ts = r.nextLong(); val id = r.nextString(); val w = r.nextDouble(); r.endArray(); db.addSkMinute(ts, id, w) }
+                    r.endArray()
+                }
                 n == "ev" -> {
                     r.beginArray()
                     while (r.hasNext()) { r.beginArray(); val s = r.nextLong(); val e = r.nextLong(); r.endArray(); db.upsertEvent(s, e) }
