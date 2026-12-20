@@ -91,6 +91,7 @@ class BridgeService : Service() {
     private var lvlAt = 0L
     private var lastUpd = 0L
     private var lastRawLog = 0L
+    private var lastEnf = 0L
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -560,14 +561,15 @@ class BridgeService : Service() {
     /** Графік ДТЕК: за 5 хв до відключення вимикаємо наперед; якщо світло так і не зникло — вмикаємо після кінця вікна. */
     private fun scheduleCheck(now: Long) {
         runPlan(now)
+        enforce(now)
         if (now - lastUpd > 6 * 3600_000L) { lastUpd = now; thread { Updater.check(applicationContext, false) } }
         if (now - lastSched < 10_000) return
         lastSched = now
         Schedule.refresh()
 
         // Вікно відключення за графіком минуло, а світло є — вмикаємо розетки
-        if (cutByApp && grid == Grid.OK && cutUntil > 0 && now >= cutUntil + restoreWaitMin * 60_000L) {
-            Shared.log("Вікно відключення за графіком минуло — вмикаю розетки")
+        if (cutByApp && grid == Grid.OK && cutUntil > 0 && now >= minOf(cutUntil + restoreWaitMin * 60_000L, preCutFor + 20 * 60_000L)) {
+            Shared.log("Світло не зникло за графіком — вмикаю розетки назад")
             restoreAll(0)
         }
         // Світло вже є, а розетки досі вимкнені нами (наприклад, застосунок перезапускали) — вмикаємо по черзі
@@ -588,6 +590,21 @@ class BridgeService : Service() {
             Shared.log("За графіком відключення о ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(o[0]))} — вимикаю розетки наперед")
             alert("Відключення за графіком скоро — вимикаю важких споживачів")
             for (d in Devices.list(this).filter { it.cut }) cutWithRetry(t, d, 0)
+        }
+    }
+
+    /** Світла нема, а важка розетка ввімкнена (хтось увімкнув, не вдалось раніше тощо) — вимикаємо знову. */
+    private fun enforce(now: Long) {
+        if (grid != Grid.LOST || !autoCut || now - lastEnf < 20_000) return
+        lastEnf = now
+        val t = tuya ?: return
+        for (d in Devices.list(this).filter { it.cut }) {
+            if (sOn[d.id] == true) {
+                Shared.log("Світла нема, а ${d.name} увімкнена — вимикаю")
+                synchronized(wasOn) { cutOk.remove(d.id) }
+                cutByApp = true
+                cutWithRetry(t, d, 0)
+            }
         }
     }
 
