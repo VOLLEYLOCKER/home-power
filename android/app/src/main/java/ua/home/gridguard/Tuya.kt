@@ -78,4 +78,43 @@ class Tuya(private val clientId: String, private val secret: String) {
         }
         return last
     }
+
+    /** true/false — стан розетки; null — не вдалося дізнатись. */
+    fun getSwitch(device: String): Boolean? {
+        try {
+            ensureToken()
+            val r = call("GET", "/v1.0/devices/$device/status", null, true)
+            if (!r.optBoolean("success")) {
+                val err = r.optInt("code", 0)
+                if (err == 1010 || err == 1011) token = null
+                return null
+            }
+            val a = r.getJSONArray("result")
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                val c = o.optString("code")
+                if (c == "switch_1" || c == "switch") return o.optBoolean("value")
+            }
+        } catch (_: Exception) {}
+        return null
+    }
+
+    /** Усі пристрої проєкту: id, назва, онлайн. Кидає виняток з текстом помилки. */
+    fun listDevices(): List<Triple<String, String, Boolean>> {
+        ensureToken()
+        val r = call("GET", "/v1.0/iot-01/associated-users/devices?size=100", null, true)
+        if (!r.optBoolean("success")) throw IllegalStateException("${r.optInt("code", 0)} ${r.optString("msg", r.toString())}")
+        val a = r.getJSONObject("result").optJSONArray("devices") ?: return emptyList()
+        return (0 until a.length()).map { val o = a.getJSONObject(it); Triple(o.optString("id"), o.optString("name"), o.optBoolean("online")) }
+    }
+
+    /** Текст-діагноз для кнопки «Перевірити Tuya». */
+    fun check(): String {
+        return try {
+            token = null
+            ensureToken()
+            val l = listDevices()
+            "Ключі Tuya працюють. Пристроїв: ${l.size}\n" + l.joinToString("\n") { (if (it.third) "● " else "○ ") + it.second }
+        } catch (e: Exception) { "ПОМИЛКА Tuya: " + e.message }
+    }
 }

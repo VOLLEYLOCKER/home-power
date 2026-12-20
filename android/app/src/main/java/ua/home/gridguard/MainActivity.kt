@@ -5,6 +5,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,110 +16,502 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.InputType
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import android.widget.*
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     private val h = Handler(Looper.getMainLooper())
-    private lateinit var statusV: TextView
-    private lateinit var logV: TextView
-    private lateinit var idE: EditText
-    private lateinit var secE: EditText
-    private lateinit var macE: EditText
-    private lateinit var cutC: CheckBox
+    private lateinit var prefs: android.content.SharedPreferences
+    private lateinit var db: Db
+    private lateinit var body: FrameLayout
+    private lateinit var tabsRow: LinearLayout
+    private var tab = 0
+    private var screen: ScrollView? = null
+    private var viewMode = false
+
+    // стан екрана «Відключення»
+    private var fMode = 1
+    private var fPeriod = 3
+
+    private val sockState = HashMap<String, Boolean?>()
+    private var sockAt = 0L
+    private var tuya: Tuya? = null
+    private var viewerBusy = false
+    private var viewerAt = 0L
+
+    private val BG = 0xFF0F1318.toInt(); private val CARD = 0xFF1A2027.toInt(); private val TILE = 0xFF232B33.toInt()
+    private val SEC = 0xFF9AA5B1.toInt(); private val YEL = 0xFFEF9F27.toInt(); private val GRN = 0xFF63A02A.toInt()
+    private val RED = 0xFFE24B4A.toInt(); private val BLU = 0xFF378ADD.toInt()
+    private val periods = listOf("1 г", "3 г", "12 г", "Сьогодні", "Доба", "2 д", "3 д", "Тиждень", "Місяць", "Рік", "Все")
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun now() = System.currentTimeMillis() / 1000
+    private fun midnight(): Long {
+        val c = Calendar.getInstance(); c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+        return c.timeInMillis / 1000
+    }
+    private fun periodFrom(i: Int): Long = when (i) {
+        0 -> now() - 3600; 1 -> now() - 3 * 3600; 2 -> now() - 12 * 3600; 3 -> midnight(); 4 -> now() - 86400
+        5 -> now() - 2 * 86400; 6 -> now() - 3 * 86400; 7 -> now() - 7 * 86400; 8 -> now() - 30 * 86400; 9 -> now() - 365 * 86400
+        else -> 0L
+    }
+    private fun hm(ts: Long) = SimpleDateFormat("HH:mm", Locale.US).format(Date(ts * 1000))
+    private fun dur(sec: Long): String { val m = sec / 60; return if (m >= 60) "${m / 60} г ${m % 60} хв" else "$m хв" }
+    private fun kwh(wh: Double) = "%.1f кВт·год".format(wh / 1000.0).replace('.', ',')
+    private fun fx(v: Double, n: Int = 1) = "%.${n}f".format(v).replace('.', ',')
+
+    // ---------- маленькі будівельні функції ----------
+    private fun bg(c: Int, r: Int) = GradientDrawable().apply { setColor(c); cornerRadius = dp(r).toFloat() }
+    private fun tv(t: String, size: Float = 14f, color: Int = Color.WHITE, bold: Boolean = false) = TextView(this).apply {
+        text = t; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+    private fun card(title: String? = null, right: String? = null): LinearLayout {
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = bg(CARD, 14); setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(10)) }
+        }
+        if (title != null) {
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            r.addView(tv(title, 12f, SEC), LinearLayout.LayoutParams(0, -2, 1f))
+            if (right != null) r.addView(tv(right, 12f, SEC))
+            c.addView(r)
+        }
+        return c
+    }
+    private fun tile(label: String, value: String, sub: String? = null, hi: Int? = null): LinearLayout {
+        val t = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = bg(TILE, 10); setPadding(dp(10), dp(8), dp(10), dp(8))
+            if (hi != null) background = GradientDrawable().apply { setColor(TILE); cornerRadius = dp(10).toFloat(); setStroke(dp(2), hi) }
+        }
+        t.addView(tv(label, 12f, SEC)); t.addView(tv(value, 19f, Color.WHITE, true))
+        if (sub != null) t.addView(tv(sub, 12f, SEC))
+        return t
+    }
+    private fun grid2(a: View, b: View): LinearLayout {
+        val g = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(4), 0, 0) } }
+        g.addView(a, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, 0, dp(4), 0) })
+        g.addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), 0, 0, 0) })
+        return g
+    }
+    private fun chip(t: String, sel: Boolean, onClick: () -> Unit) = TextView(this).apply {
+        text = t; textSize = 12f; setPadding(dp(10), dp(5), dp(10), dp(5))
+        setTextColor(if (sel) 0xFF412402.toInt() else SEC); background = bg(if (sel) YEL else TILE, 20)
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, dp(6), dp(6)) }
+    }
+    private fun chipRow(vararg chips: View): LinearLayout {
+        val f = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var row = LinearLayout(this); f.addView(row); var w = 0
+        val max = resources.displayMetrics.widthPixels - dp(60)
+        for (c in chips) {
+            c.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+            val cw = c.measuredWidth + dp(6)
+            if (w + cw > max) { row = LinearLayout(this); f.addView(row); w = 0 }
+            row.addView(c); w += cw
+        }
+        return f
+    }
+    private fun line(l: String, r: String): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, dp(6))
+        addView(tv(l, 14f), LinearLayout.LayoutParams(0, -2, 1f)); addView(tv(r, 14f, SEC))
+    }
+
+    // ---------- дані для головного екрана ----------
+    private class V(val ts: Long, val ok: Boolean, val grid: Double, val batt: Double, val soc: Double, val p: Int, val lp: Int,
+                    val left: Int, val outStart: Long, val gridA: Double)
+
+    private fun cur(): V? {
+        if (viewMode) {
+            val r = Shared.remote ?: return null
+            return V(r.ts, r.gridOk, r.grid, r.batt, r.soc, r.pLoad, r.loadPct, r.leftMin, r.outageStart, 0.0)
+        }
+        val l = Shared.live ?: return null
+        val cap = prefs.getString("cap", "2800")!!.toDoubleOrNull() ?: 2800.0
+        val soc = if (Shared.soc < 0) Shared.socFromV(l.batt) else Shared.soc
+        return V(l.ts, Shared.gridOk != false && l.grid >= 150, l.grid, l.batt, soc, l.pLoad, l.loadPct,
+            Shared.leftMinutes(soc, Shared.loadAvg, cap), Shared.outageStart, l.gridA)
+    }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        val p = getSharedPreferences("cfg", Context.MODE_PRIVATE)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(24), dp(16), dp(16))
-        }
-        statusV = TextView(this).apply { textSize = 18f; text = Shared.status }
-        root.addView(statusV)
-
-        fun label(t: String) = TextView(this).apply { text = t; textSize = 13f; setPadding(0, dp(12), 0, 0) }
-        root.addView(label("Tuya Access ID"))
-        idE = EditText(this).apply { setText(p.getString("tid", "")); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS }
-        root.addView(idE)
-        root.addView(label("Tuya Access Secret"))
-        secE = EditText(this).apply { setText(p.getString("tsec", "")); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
-        root.addView(secE)
-        root.addView(label("Bluetooth-адреса модуля"))
-        macE = EditText(this).apply { setText(p.getString("mac", "E8:88:6C:53:13:21")); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS }
-        root.addView(macE)
-        cutC = CheckBox(this).apply { text = "Вимикати розетки, коли зникає світло"; isChecked = p.getBoolean("autocut", true) }
-        root.addView(cutC)
-
-        root.addView(Button(this).apply { text = "Зберегти і запустити"; setOnClickListener { saveAndStart() } })
-        root.addView(Button(this).apply { text = "Зупинити"; setOnClickListener { stopSvc() } })
-        root.addView(Button(this).apply { text = "Не присипляти застосунок (рекомендую)"; setOnClickListener { batteryOpt() } })
-
-        logV = TextView(this).apply { textSize = 12f; setPadding(0, dp(16), 0, 0) }
-        root.addView(logV)
-
-        setContentView(ScrollView(this).apply {
-            addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        })
+        prefs = getSharedPreferences("cfg", Context.MODE_PRIVATE)
+        db = Db.get(this)
+        viewMode = prefs.getString("mode", "hub") == "view"
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
+        body = FrameLayout(this)
+        root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        tabsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(CARD) }
+        root.addView(tabsRow, LinearLayout.LayoutParams(-1, dp(52)))
+        setContentView(root)
+        window.statusBarColor = BG
+        buildTabs()
+        select(0)
+        val t = prefs.getString("tid", "")!!; val s = prefs.getString("tsec", "")!!
+        if (t.isNotEmpty() && s.isNotEmpty()) tuya = Tuya(t, s)
+        if (!viewMode && prefs.getBoolean("run", false)) ensureService()
     }
+
+    private fun tabNames() = if (viewMode) listOf("Головна", "Відключення", "Налаштування") else listOf("Головна", "Відключення", "Розетки", "Налаштування")
+
+    private fun buildTabs() {
+        tabsRow.removeAllViews()
+        tabNames().forEachIndexed { i, n ->
+            tabsRow.addView(TextView(this).apply {
+                text = n; gravity = Gravity.CENTER; textSize = 12f
+                setTextColor(if (i == tab) YEL else SEC); typeface = if (i == tab) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setOnClickListener { select(i) }
+            }, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+    }
+
+    private fun select(i: Int) { tab = i; buildTabs(); render(true) }
+
+    private fun tabKey(): String { val n = tabNames(); return n[tab.coerceIn(0, n.size - 1)] }
 
     override fun onResume() {
         super.onResume()
-        h.post(object : Runnable {
-            override fun run() {
-                statusV.text = Shared.status
-                logV.text = Shared.logText()
-                h.postDelayed(this, 1000)
+        h.removeCallbacksAndMessages(null)
+        Schedule.refresh()
+        h.post(object : Runnable { override fun run() { render(false); h.postDelayed(this, 2000) } })
+    }
+
+    override fun onPause() { h.removeCallbacksAndMessages(null); super.onPause() }
+
+    private fun render(force: Boolean) {
+        val key = tabKey()
+        if (viewMode) pollViewer()
+        val sv = screen
+        val keep = if (!force && sv != null) sv.scrollY else 0
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(16), dp(12), dp(16)) }
+        when (key) {
+            "Головна" -> home(col)
+            "Відключення" -> outages(col)
+            "Розетки" -> sockets(col)
+            else -> settings(col)
+        }
+        val s = ScrollView(this).apply { addView(col, ViewGroup.LayoutParams(-1, -2)); isFillViewport = false }
+        body.removeAllViews(); body.addView(s, FrameLayout.LayoutParams(-1, -1))
+        screen = s
+        if (keep > 0) s.post { s.scrollTo(0, keep) }
+    }
+
+    // ================= ГОЛОВНА =================
+    private fun home(col: LinearLayout) {
+        val v = cur()
+        if (v == null) {
+            col.addView(tv("Чекаю на дані…", 18f, Color.WHITE, true))
+            col.addView(tv(if (viewMode) (Shared.remoteErr.ifEmpty { "Жду дані від станції" }) else Shared.status, 13f, SEC))
+            return
+        }
+        val age = now() - v.ts
+        val st = card()
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val dot = View(this).apply { background = bg(if (v.ok) GRN else RED, 10) }
+        r.addView(dot, LinearLayout.LayoutParams(dp(11), dp(11)).apply { setMargins(0, 0, dp(8), 0) })
+        r.addView(tv(if (v.ok) "Світло є · ${v.grid.toInt()} V" else "Світла немає · ${v.grid.toInt()} V", 18f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(tv(hm(v.ts), 12f, SEC))
+        st.addView(r)
+        if (!v.ok && v.outStart > 0) st.addView(tv("Без світла вже " + dur(now() - v.outStart), 13f, RED))
+        val link = if (viewMode) (if (age > 1500) "Дані застарілі: ${dur(age)} тому" else "Дані від станції (оновлюються раз на 10 хв)")
+        else (if (age > 10) "Немає зв'язку з модулем (${dur(age)})" else "Зв'язок з модулем є")
+        st.addView(tv(link, 12f, SEC))
+        col.addView(st)
+
+        val bc = card()
+        val bv = BatteryView(this).apply { soc = v.soc.toFloat() }
+        bc.addView(bv, LinearLayout.LayoutParams(-1, dp(96)))
+        val sc = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        sc.addView(tv("20,6 V · 0%", 12f, SEC), LinearLayout.LayoutParams(0, -2, 1f))
+        sc.addView(tv("зараз ${fx(v.batt)} V", 12f, Color.WHITE).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
+        sc.addView(tv("24,2 V · 100%", 12f, SEC).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        bc.addView(sc, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(4), 0, 0) })
+        val lt = tv("Без світла вистачить ще", 13f, SEC).apply { gravity = Gravity.CENTER }
+        bc.addView(lt, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(10), 0, 0) })
+        bc.addView(tv("≈ " + dur(v.left * 60L), 26f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
+        col.addView(bc)
+
+        col.addView(grid2(tile("Споживання дому", "${v.p} W", "${v.lp}% від 3200 W"), tile("Акумулятор", "${fx(v.batt)} V", "заряд ${v.soc.toInt()}%")))
+        col.addView(View(this), LinearLayout.LayoutParams(-1, dp(10)))
+
+        val who = card("Хто зараз живить дім", "підсвічено")
+        val a = tile("Міська мережа", if (v.ok) "${v.grid.toInt()} V" else "0 V", if (v.ok && !viewMode) "${fx(v.gridA)} A" else if (v.ok) "працює" else "немає", if (v.ok) GRN else null)
+        val b = tile("Станція (батарея)", if (v.ok) "резерв" else "працює", if (v.ok) "вмикається сама" else "розряд з батареї", if (!v.ok) YEL else null)
+        who.addView(grid2(a, b)); col.addView(who)
+
+        val s0 = midnight()
+        val stt = db.stats(s0)
+        val pk = db.range(s0, now())
+        val tc = card("Сьогодні", "натисніть «Без світла»")
+        val bl = tile("Без світла ›", dur(stt.battMin * 60L), "${stt.outages} відключ.", YEL).apply { setOnClickListener { fMode = 1; fPeriod = 3; select(1) } }
+        tc.addView(grid2(tile("Спожито всього", kwh(stt.totalWh)), bl))
+        tc.addView(grid2(tile("З батареї віддано", kwh(stt.battWh)), tile("Найбільше навантаження", "${pk.peak.toInt()} W", if (pk.peakTs > 0) "о " + hm(pk.peakTs) else null)))
+        col.addView(tc)
+
+        val gc = card("Графік", "12 годин")
+        val cv = ChartView(this).apply { pts = db.series(now() - 12 * 3600, now()); from = now() - 12 * 3600; to = now() }
+        gc.addView(cv, LinearLayout.LayoutParams(-1, dp(170)))
+        gc.addView(tv("Помаранчеве — споживання від батареї, Вт  ·  синє — від мережі  ·  зелена лінія — заряд, %  ·  червоний фон — світла не було", 11f, SEC))
+        col.addView(gc)
+
+        val nx = Schedule.next(System.currentTimeMillis())
+        if (nx != null) {
+            val c = card("Наступне відключення (ДТЕК 17.1)", "за графіком")
+            val n = System.currentTimeMillis()
+            val live = nx[0] <= n
+            c.addView(tv(if (live) "зараз за графіком" else "через " + dur((nx[0] - n) / 1000), 22f, Color.WHITE, true))
+            c.addView(tv("${hm(nx[0] / 1000)} – ${hm(nx[1] / 1000)} · розетки вимкнуться за 5 хв до", 13f, SEC))
+            col.addView(c)
+        }
+
+        val rec = db.records(s0)
+        val hc = card("Здоров'я батареї", "сьогодні")
+        hc.addView(grid2(tile("Найнижча напруга", if (rec.minV > 0) fx(rec.minV) + " V" else "—"), tile("Найвища напруга", if (rec.maxV > 0) fx(rec.maxV) + " V" else "—")))
+        col.addView(hc)
+
+        val all = db.records(0)
+        val rc = card("Рекорди", "за весь час")
+        rc.addView(line("Найдовше без світла", dur(all.longestOutage)))
+        rc.addView(line("Найбільше навантаження", "${all.maxP.toInt()} W"))
+        rc.addView(line("Найглибший розряд", if (all.minV > 0) fx(all.minV) + " V" else "—"))
+        col.addView(rc)
+
+        val jc = card("Журнал подій", "останні")
+        val ev = db.events(now() - 7 * 86400).reversed().take(8)
+        if (ev.isEmpty()) jc.addView(tv("Подій ще не було", 13f, SEC))
+        val fmt = SimpleDateFormat("dd.MM HH:mm", Locale.US)
+        for (e in ev) {
+            if (e[1] > 0) jc.addView(line(fmt.format(Date(e[1] * 1000)) + " Світло повернулось", "було ${dur(e[1] - e[0])}"))
+            jc.addView(line(fmt.format(Date(e[0] * 1000)) + " Світло зникло", ""))
+        }
+        col.addView(jc)
+    }
+
+    // ================= ВІДКЛЮЧЕННЯ =================
+    private fun outages(col: LinearLayout) {
+        val from = periodFrom(fPeriod); val to = now()
+        val c = card(); c.addView(tv("Відключення", 18f, Color.WHITE, true))
+        val modes = listOf("Все", "Тільки без світла", "Тільки зі світлом")
+        c.addView(chipRow(*modes.mapIndexed { i, n -> chip(n, fMode == i) { fMode = i; render(false) } }.toTypedArray()))
+        c.addView(chipRow(*periods.mapIndexed { i, n -> chip(n, fPeriod == i) { fPeriod = i; render(false) } }.toTypedArray()))
+        col.addView(c)
+
+        val gc = card("Споживання по хвилинах", "Вт")
+        val series = db.series(from, to)
+        val f = if (from <= 0 && series.isNotEmpty()) series[0].ts else from
+        val cv = ChartView(this).apply { pts = series; mode = fMode; this.from = f; this.to = to }
+        gc.addView(cv, LinearLayout.LayoutParams(-1, dp(230)))
+        gc.addView(tv("Помаранчеве — без світла (з батареї) · синє — зі світлом (з мережі) · зелена лінія — заряд, % · червоний фон — відключення", 11f, SEC))
+        col.addView(gc)
+
+        val evs = db.events(from)
+        var n = 0
+        for (e in evs) {
+            n++
+            val end = if (e[1] > 0) e[1] else now()
+            val rg = db.range(e[0], end)
+            val cc = card("$n-ше відключення", "${hm(e[0])} – ${if (e[1] > 0) hm(e[1]) else "іде"} · ${dur(end - e[0])}")
+            cc.addView(grid2(tile("Спожито", kwh(rg.wh)), tile("Середнє", "${rg.avg.toInt()} W")))
+            cc.addView(grid2(tile("Пік", "${rg.peak.toInt()} W", if (rg.peakTs > 0) "о " + hm(rg.peakTs) else null),
+                tile("Заряд батареї", if (rg.socA >= 0) "${rg.socA.toInt()}% → ${rg.socB.toInt()}%" else "—")))
+            col.addView(cc)
+        }
+        if (evs.isEmpty()) col.addView(card().apply { addView(tv("За цей період відключень не було", 14f, SEC)) })
+
+        val st = db.stats(from)
+        val gc2 = card("Коли світло є", "за період")
+        gc2.addView(grid2(tile("Спожито з мережі", kwh(st.totalWh - st.battWh)), tile("Від батареї", kwh(st.battWh), dur(st.battMin * 60L))))
+        col.addView(gc2)
+
+        val off = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000L
+        val days = db.byDay(from, off)
+        val dc = card("За днями", "без світла / спожито")
+        if (days.isEmpty()) dc.addView(tv("Даних ще немає", 13f, SEC))
+        val df = SimpleDateFormat("dd.MM", Locale.US)
+        for (d in days) dc.addView(line(df.format(Date((d.dayIdx * 86400 - off) * 1000)), "${dur(d.battMin * 60L)} · ${kwh(d.wh)}"))
+        col.addView(dc)
+    }
+
+    // ================= РОЗЕТКИ =================
+    private fun sockets(col: LinearLayout) {
+        val t = tuya
+        val c = card("Розетки", "Tuya")
+        if (t == null) { c.addView(tv("Введіть ключі Tuya в Налаштуваннях", 13f, SEC)); col.addView(c); return }
+        val devs = Devices.list(this)
+        if (System.currentTimeMillis() - sockAt > 20000) {
+            sockAt = System.currentTimeMillis()
+            for (d in devs) thread { val s = t.getSwitch(d.id); h.post { sockState[d.id] = s; if (tabKey() == "Розетки") render(false) } }
+        }
+        for (d in devs) {
+            val st = sockState[d.id]
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
+            val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            names.addView(tv(d.name, 15f)); names.addView(tv(when (st) { true -> "увімкнено"; false -> "вимкнено"; null -> "стан невідомий" }, 12f, if (st == true) GRN else SEC))
+            row.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
+            val sw = Switch(this).apply {
+                isChecked = st == true
+                setOnClickListener {
+                    val want = isChecked
+                    thread {
+                        val err = t.setSwitch(d.id, want)
+                        h.post {
+                            if (err != null) { Toast.makeText(this@MainActivity, "Помилка: $err", Toast.LENGTH_LONG).show(); Shared.log("Розетка ${d.name}: $err") }
+                            else sockState[d.id] = want
+                            sockAt = 0; render(false)
+                        }
+                    }
+                }
+            }
+            row.addView(sw); c.addView(row)
+        }
+        col.addView(c)
+        val bc = card()
+        bc.addView(Button(this).apply {
+            text = "Вимкнути все важке"; setOnClickListener {
+                for (d in devs.filter { it.cut }) thread { val e = t.setSwitch(d.id, false); h.post { if (e == null) sockState[d.id] = false; render(false) } }
             }
         })
+        col.addView(bc)
     }
 
-    override fun onPause() {
-        h.removeCallbacksAndMessages(null)
-        super.onPause()
+    // ================= НАЛАШТУВАННЯ =================
+    private lateinit var idE: EditText; private lateinit var secE: EditText; private lateinit var macE: EditText
+    private lateinit var capE: EditText; private lateinit var topicE: EditText; private lateinit var cutC: CheckBox
+
+    private fun field(col: LinearLayout, label: String, value: String, pass: Boolean = false): EditText {
+        col.addView(tv(label, 12f, SEC).apply { setPadding(0, dp(10), 0, 0) })
+        val e = EditText(this).apply {
+            setText(value); setTextColor(Color.WHITE); textSize = 14f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or (if (pass) InputType.TYPE_TEXT_VARIATION_PASSWORD else 0)
+        }
+        col.addView(e); return e
     }
 
-    private fun saveAndStart() {
-        getSharedPreferences("cfg", Context.MODE_PRIVATE).edit()
-            .putString("tid", idE.text.toString().trim())
-            .putString("tsec", secE.text.toString().trim())
-            .putString("mac", macE.text.toString().trim())
-            .putBoolean("autocut", cutC.isChecked)
-            .putBoolean("run", true)
-            .apply()
+    private fun settings(col: LinearLayout) {
+        val c = card("Налаштування")
+        val rg = RadioGroup(this)
+        val r1 = RadioButton(this).apply { text = "Це станція (телефон біля інвертора)"; setTextColor(Color.WHITE); id = 1 }
+        val r2 = RadioButton(this).apply { text = "Це перегляд (телефон дружини)"; setTextColor(Color.WHITE); id = 2 }
+        rg.addView(r1); rg.addView(r2); rg.check(if (viewMode) 2 else 1)
+        c.addView(rg)
+        if (!viewMode) {
+            idE = field(c, "Tuya Access ID", prefs.getString("tid", "")!!)
+            secE = field(c, "Tuya Access Secret", prefs.getString("tsec", "")!!, true)
+            macE = field(c, "Bluetooth-адреса модуля", prefs.getString("mac", "E8:88:6C:53:13:21")!!)
+            capE = field(c, "Ємність батарей, Вт·год (для часу залишку)", prefs.getString("cap", "2800")!!)
+            cutC = CheckBox(this).apply { text = "Вимикати розетки, коли зникає світло"; setTextColor(Color.WHITE); isChecked = prefs.getBoolean("autocut", true) }
+            c.addView(cutC)
+        }
+        val tp = prefs.getString("topic", "") ?: ""
+        topicE = field(c, if (viewMode) "Код станції (скопіюйте з телефону станції)" else "Код для дружини (її застосунок вводить цей код)", tp)
+        col.addView(c)
+
+        val bc = card()
+        fun btn(t: String, f: () -> Unit) = bc.addView(Button(this).apply { text = t; setOnClickListener { f() } })
+        btn(if (viewMode) "Зберегти" else "Зберегти і запустити") { save(rg.checkedRadioButtonId == 2) }
+        if (!viewMode) {
+            btn("Зупинити") { prefs.edit().putBoolean("run", false).apply(); stopService(Intent(this, BridgeService::class.java)) }
+            btn("Не присипляти застосунок (рекомендую)") {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                if (!pm.isIgnoringBatteryOptimizations(packageName))
+                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            }
+            btn("Перевірити Tuya") { checkTuya() }
+            btn("Поділитись кодом з дружиною") {
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, topicE.text.toString().trim()) }, "Код станції"))
+            }
+        }
+        col.addView(bc)
+        val lc = card("Журнал")
+        lc.addView(tv(Shared.status, 13f, Color.WHITE)); lc.addView(tv(Shared.logText(), 11f, SEC))
+        col.addView(lc)
+    }
+
+    private fun save(toView: Boolean) {
+        val e = prefs.edit().putString("mode", if (toView) "view" else "hub").putString("topic", topicE.text.toString().trim())
+        if (!toView && !viewMode) {
+            e.putString("tid", idE.text.toString().trim()).putString("tsec", secE.text.toString().trim())
+                .putString("mac", macE.text.toString().trim()).putString("cap", capE.text.toString().trim())
+                .putBoolean("autocut", cutC.isChecked).putBoolean("run", true)
+        }
+        e.apply()
+        viewMode = toView
+        if (viewMode) stopService(Intent(this, BridgeService::class.java))
+        else {
+            val t = prefs.getString("tid", "")!!; val s = prefs.getString("tsec", "")!!
+            tuya = if (t.isNotEmpty() && s.isNotEmpty()) Tuya(t, s) else null
+            prefs.edit().putBoolean("run", true).apply()
+            ensureService()
+        }
+        tab = 0; buildTabs(); render(true)
+    }
+
+    private fun ensureService() {
         val need = ArrayList<String>()
-        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
-            need.add(Manifest.permission.BLUETOOTH_CONNECT)
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            need.add(Manifest.permission.POST_NOTIFICATIONS)
-        if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 1) else startSvc()
+        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.BLUETOOTH_CONNECT)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.POST_NOTIFICATIONS)
+        if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 1) else startForegroundService(Intent(this, BridgeService::class.java))
     }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
-        startSvc()
+        if (!viewMode) startForegroundService(Intent(this, BridgeService::class.java))
     }
 
-    private fun startSvc() {
-        startForegroundService(Intent(this, BridgeService::class.java))
+    private fun checkTuya() {
+        val t = Tuya(idE.text.toString().trim(), secE.text.toString().trim())
+        Shared.log("Перевіряю Tuya…")
+        thread {
+            val r = t.check()
+            // знайти осушувач за назвою
+            val m = Regex("(?i)осуш|dehum|flexidry|evoair|humid")
+            try {
+                val l = t.listDevices()
+                val d = l.firstOrNull { m.containsMatchIn(it.second) }
+                if (d != null) { prefs.edit().putString("dehum", d.first).apply(); Shared.log("Осушувач знайдено: ${d.second}") }
+                else Shared.log("Осушувач за назвою не знайдено серед ${l.size} пристроїв")
+            } catch (_: Exception) {}
+            for (x in r.split("\n")) Shared.log(x)
+            h.post { render(false) }
+        }
     }
 
-    private fun stopSvc() {
-        getSharedPreferences("cfg", Context.MODE_PRIVATE).edit().putBoolean("run", false).apply()
-        stopService(Intent(this, BridgeService::class.java))
-    }
-
-    private fun batteryOpt() {
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+    // ================= ПЕРЕГЛЯД (дружина) =================
+    private fun pollViewer() {
+        if (viewerBusy || System.currentTimeMillis() - viewerAt < 60000) return
+        val tp = prefs.getString("topic", "") ?: ""
+        if (tp.isBlank()) { Shared.remoteErr = "Введіть код станції в Налаштуваннях"; return }
+        viewerBusy = true; viewerAt = System.currentTimeMillis()
+        thread {
+            try {
+                val msgs = Net.fetch(tp)
+                var last: JSONObject? = null
+                for (j in msgs) {
+                    val rows = j.optJSONArray("rows")
+                    if (rows != null) for (i in 0 until rows.length()) {
+                        val r = rows.getJSONArray(i)
+                        db.addMinute(r.getLong(0), r.getDouble(1), r.getDouble(2), r.getDouble(3), r.getInt(4) == 1, r.getDouble(5))
+                    }
+                    val ev = j.optJSONArray("ev")
+                    if (ev != null) for (i in 0 until ev.length()) { val e = ev.getJSONArray(i); db.upsertEvent(e.getLong(0), e.getLong(1)) }
+                    last = j
+                }
+                if (last != null) {
+                    Shared.remote = Shared.Remote(last.getLong("t"), last.getDouble("g"), last.getDouble("b"), last.getDouble("soc"), last.getInt("p"),
+                        last.getInt("left"), last.getBoolean("ok"), last.optLong("o", 0), last.optInt("lp", 0))
+                    Shared.remoteErr = ""
+                } else Shared.remoteErr = "Від станції ще немає даних (за 12 годин)"
+            } catch (e: Exception) { Shared.remoteErr = "Помилка: " + e.message }
+            viewerBusy = false
+            h.post { render(false) }
         }
     }
 }

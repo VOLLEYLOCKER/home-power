@@ -1,0 +1,147 @@
+package ua.home.gridguard
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+
+/** Історія назавжди: один рядок на хвилину (~15 МБ за рік). */
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "gg.db", null, 1) {
+    class Pt(val ts: Long, val g: Double, val b: Double, val p: Double, val onGrid: Boolean, val soc: Double)
+    class Stats(val battWh: Double, val battMin: Int, val outages: Int, val totalWh: Double)
+
+    override fun onCreate(d: SQLiteDatabase) {
+        d.execSQL("CREATE TABLE m(ts INTEGER PRIMARY KEY, g REAL, b REAL, p REAL, ong INTEGER, soc REAL)")
+        d.execSQL("CREATE TABLE ev(s INTEGER PRIMARY KEY, e INTEGER)")
+    }
+
+    override fun onUpgrade(d: SQLiteDatabase, o: Int, n: Int) {}
+
+    @Synchronized
+    fun addMinute(ts: Long, g: Double, b: Double, p: Double, ong: Boolean, soc: Double) {
+        val v = ContentValues()
+        v.put("ts", ts); v.put("g", g); v.put("b", b); v.put("p", p); v.put("ong", if (ong) 1 else 0); v.put("soc", soc)
+        writableDatabase.insertWithOnConflict("m", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    @Synchronized
+    fun outageStart(ts: Long) {
+        upsertEvent(ts, 0)
+    }
+
+    @Synchronized
+    fun outageEnd(ts: Long) {
+        writableDatabase.execSQL("UPDATE ev SET e=? WHERE e=0", arrayOf<Any>(ts))
+    }
+
+    @Synchronized
+    fun upsertEvent(s: Long, e: Long) {
+        val v = ContentValues(); v.put("s", s); v.put("e", e)
+        writableDatabase.insertWithOnConflict("ev", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    /** Відключення, що почались після from (нові зверху в списку не сортуємо — від старих до нових). */
+    @Synchronized
+    fun events(from: Long): List<LongArray> {
+        val out = ArrayList<LongArray>()
+        val c = readableDatabase.rawQuery("SELECT s,e FROM ev WHERE s>=? OR e=0 OR e>=? ORDER BY s", arrayOf(from.toString(), from.toString()))
+        while (c.moveToNext()) out.add(longArrayOf(c.getLong(0), c.getLong(1)))
+        c.close()
+        return out
+    }
+
+    class Range(val wh: Double, val avg: Double, val peak: Double, val peakTs: Long, val socA: Double, val socB: Double)
+
+    @Synchronized
+    fun range(s: Long, e: Long): Range {
+        val d = readableDatabase
+        var wh = 0.0; var avg = 0.0; var pk = 0.0; var pts = 0L; var sa = -1.0; var sb = -1.0
+        val c = d.rawQuery("SELECT SUM(p)/60.0, AVG(p), MAX(p) FROM m WHERE ts>=? AND ts<=?", arrayOf(s.toString(), e.toString()))
+        if (c.moveToFirst() && !c.isNull(0)) { wh = c.getDouble(0); avg = c.getDouble(1); pk = c.getDouble(2) }
+        c.close()
+        val c2 = d.rawQuery("SELECT ts FROM m WHERE ts>=? AND ts<=? ORDER BY p DESC LIMIT 1", arrayOf(s.toString(), e.toString()))
+        if (c2.moveToFirst()) pts = c2.getLong(0)
+        c2.close()
+        val c3 = d.rawQuery("SELECT soc FROM m WHERE ts>=? AND ts<=? ORDER BY ts LIMIT 1", arrayOf(s.toString(), e.toString()))
+        if (c3.moveToFirst()) sa = c3.getDouble(0)
+        c3.close()
+        val c4 = d.rawQuery("SELECT soc FROM m WHERE ts>=? AND ts<=? ORDER BY ts DESC LIMIT 1", arrayOf(s.toString(), e.toString()))
+        if (c4.moveToFirst()) sb = c4.getDouble(0)
+        c4.close()
+        return Range(wh, avg, pk, pts, sa, sb)
+    }
+
+    class Day(val dayIdx: Long, val battMin: Int, val wh: Double)
+
+    @Synchronized
+    fun byDay(from: Long, offsetSec: Long): List<Day> {
+        val out = ArrayList<Day>()
+        val c = readableDatabase.rawQuery(
+            "SELECT (ts+?)/86400 AS d, SUM(CASE WHEN ong=0 THEN 1 ELSE 0 END), SUM(p)/60.0 FROM m WHERE ts>=? GROUP BY d ORDER BY d DESC LIMIT 14",
+            arrayOf(offsetSec.toString(), from.toString()))
+        while (c.moveToNext()) out.add(Day(c.getLong(0), c.getInt(1), c.getDouble(2)))
+        c.close()
+        return out
+    }
+
+    class Records(val longestOutage: Long, val maxP: Double, val minV: Double, val maxV: Double)
+
+    @Synchronized
+    fun records(from: Long): Records {
+        val d = readableDatabase
+        var lo = 0L; var mp = 0.0; var mn = 0.0; var mx = 0.0
+        val c = d.rawQuery("SELECT MAX(e-s) FROM ev WHERE e>0", null)
+        if (c.moveToFirst() && !c.isNull(0)) lo = c.getLong(0)
+        c.close()
+        val c2 = d.rawQuery("SELECT MAX(p), MIN(b), MAX(b) FROM m WHERE ts>=? AND b>8", arrayOf(from.toString()))
+        if (c2.moveToFirst() && !c2.isNull(0)) { mp = c2.getDouble(0); mn = c2.getDouble(1); mx = c2.getDouble(2) }
+        c2.close()
+        return Records(lo, mp, mn, mx)
+    }
+
+    @Synchronized
+    fun series(from: Long, to: Long): List<Pt> {
+        val d = readableDatabase
+        var start = from
+        if (start <= 0) {
+            val c = d.rawQuery("SELECT MIN(ts) FROM m", null)
+            start = if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else to - 3600
+            c.close()
+        }
+        val step = maxOf(60L, (to - start) / 120)
+        val out = ArrayList<Pt>()
+        val c = d.rawQuery(
+            "SELECT (ts/?)*? AS t, AVG(g), AVG(b), AVG(p), MIN(ong), AVG(soc) FROM m WHERE ts>=? GROUP BY ts/? ORDER BY t",
+            arrayOf(step.toString(), step.toString(), start.toString(), step.toString())
+        )
+        while (c.moveToNext()) out.add(Pt(c.getLong(0), c.getDouble(1), c.getDouble(2), c.getDouble(3), c.getInt(4) == 1, c.getDouble(5)))
+        c.close()
+        return out
+    }
+
+    @Synchronized
+    fun stats(from: Long): Stats {
+        val d = readableDatabase
+        var wh = 0.0; var min = 0; var tot = 0.0; var n = 0
+        val c = d.rawQuery("SELECT SUM(CASE WHEN ong=0 THEN p ELSE 0 END)/60.0, SUM(CASE WHEN ong=0 THEN 1 ELSE 0 END), SUM(p)/60.0 FROM m WHERE ts>=?", arrayOf(from.toString()))
+        if (c.moveToFirst()) { wh = c.getDouble(0); min = c.getInt(1); tot = c.getDouble(2) }
+        c.close()
+        val c2 = d.rawQuery("SELECT COUNT(*) FROM ev WHERE s>=?", arrayOf(from.toString()))
+        if (c2.moveToFirst()) n = c2.getInt(0)
+        c2.close()
+        return Stats(wh, min, n, tot)
+    }
+
+    @Synchronized
+    fun lastOutageStart(): Long {
+        val c = readableDatabase.rawQuery("SELECT MAX(s) FROM ev", null)
+        val r = if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L
+        c.close()
+        return r
+    }
+
+    companion object {
+        @Volatile private var inst: Db? = null
+        fun get(ctx: Context): Db = inst ?: synchronized(this) { inst ?: Db(ctx.applicationContext).also { inst = it } }
+    }
+}

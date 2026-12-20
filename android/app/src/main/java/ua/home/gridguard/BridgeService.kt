@@ -20,6 +20,8 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 import kotlin.concurrent.thread
@@ -27,17 +29,6 @@ import kotlin.concurrent.thread
 @SuppressLint("MissingPermission")
 @Suppress("DEPRECATION")
 class BridgeService : Service() {
-
-    private class Dev(val id: String, val name: String, val restoreMin: Int?)
-
-    // Усі розетки, які вимикаємо при зникненні світла (як у роботі), і хто вмикається назад та коли (хв після паузи).
-    private val devices = listOf(
-        Dev("bf9f8c99ac8efc251eii9s", "великий бойлер", 0),
-        Dev("bf17f801d08495a5644cds", "маленький бойлер", 5),
-        Dev("bf8298e71c215b7391sbr3", "обігрівач", 10),
-        Dev("bf88f44fd2f19e1539nbjh", "кондер", null),
-        Dev("bf704dab6411e7005ehksz", "T34 кухонна техніка", null)
-    )
 
     private val SVC = UUID.fromString("53300000-0023-4bd4-bbd5-a6920e4c5653")
     private val WCH = UUID.fromString("53300001-0023-4bd4-bbd5-a6920e4c5653")
@@ -66,6 +57,21 @@ class BridgeService : Service() {
     private var cutByApp = false
     private val restoreJobs = ArrayList<Runnable>()
     private var lastNotif = 0L
+    private var tickN = 0
+    private var curStart = 25201
+    private var curQty = 7
+    private var pLoad = 0
+    private var loadPct = 0
+    private var loadA = 0.0
+    private var gridA = 0.0
+    private var aggMin = 0L
+    private var aggN = 0
+    private var gSum = 0.0; private var bSum = 0.0; private var pSum = 0.0; private var socSum = 0.0
+    private val pending = ArrayList<JSONArray>()
+    private var lastPub = 0L
+    private var topic = ""
+    private var capWh = 2800.0
+    private lateinit var db: Db
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -85,6 +91,15 @@ class BridgeService : Service() {
         val p = getSharedPreferences("cfg", Context.MODE_PRIVATE)
         mac = p.getString("mac", mac)!!.trim().uppercase()
         autoCut = p.getBoolean("autocut", true)
+        db = Db.get(this)
+        capWh = p.getString("cap", "2800")!!.toDoubleOrNull() ?: 2800.0
+        topic = p.getString("topic", "") ?: ""
+        if (topic.isBlank()) {
+            val ch = "abcdefghijklmnopqrstuvwxyz0123456789"
+            topic = "gg" + (1..12).map { ch[java.security.SecureRandom().nextInt(ch.length)] }.joinToString("")
+            p.edit().putString("topic", topic).apply()
+        }
+        Schedule.refresh()
         val id = p.getString("tid", "")!!.trim()
         val sec = p.getString("tsec", "")!!.trim()
         tuya = if (id.isNotEmpty() && sec.isNotEmpty()) Tuya(id, sec) else null
@@ -217,7 +232,10 @@ class BridgeService : Service() {
         if (waiting) return
         val g = gatt ?: return
         val w = wChar ?: return
-        val req = Modbus.readRequest(4, 25201, 7)
+        val useB = (tickN++ % 3 == 2)
+        curStart = if (useB) 25211 else 25201
+        curQty = if (useB) 6 else 7
+        val req = Modbus.readRequest(4, curStart, curQty)
         waiting = true
         sentAt = now
         rx.reset()
@@ -235,13 +253,18 @@ class BridgeService : Service() {
         rx.write(v)
         val buf = rx.toByteArray()
         if (buf.size > 80) { rx.reset(); waiting = false; return }
-        val regs = try { Modbus.parse(buf, 4, 7) } catch (e: Exception) {
+        val regs = try { Modbus.parse(buf, 4, curQty) } catch (e: Exception) {
             rx.reset(); waiting = false; fails++; return
         } ?: return
         rx.reset()
         waiting = false
         fails = 0
-        onSample(regs[0], regs[4] / 10.0, regs[5] / 10.0, regs[6] / 10.0)
+        if (curStart == 25201) onSample(regs[0], regs[4] / 10.0, regs[5] / 10.0, regs[6] / 10.0)
+        else {
+            gridA = regs[0] / 10.0; loadA = regs[1] / 10.0
+            pLoad = if (regs[4] > 20000) 0 else regs[4]
+            loadPct = if (regs[5] > 200) 0 else regs[5]
+        }
     }
 
     // ---------------- Логіка мережі ----------------
@@ -254,17 +277,66 @@ class BridgeService : Service() {
         // Захист від сміття: якщо акумулятор «0 В», дані не вважаємо справжніми.
         if (batt < 8.0) return
 
+        val nowMs = System.currentTimeMillis()
+        Shared.live = Shared.Live(nowMs / 1000, workState, batt, inv, gridV, pLoad, loadPct, loadA, gridA)
+        val raw = Shared.socFromV(batt)
+        Shared.soc = if (Shared.soc < 0) raw else Shared.soc * 0.98 + raw * 0.02
+        Shared.loadAvg = if (Shared.loadAvg <= 0) pLoad.toDouble() else Shared.loadAvg * 0.95 + pLoad * 0.05
+        aggregate(nowMs, gridV, batt)
+
         if (gridV < 150.0) { lowCnt++; highCnt = 0 }
         else if (gridV >= 180.0) { highCnt++; lowCnt = 0 }
         else { lowCnt = 0; highCnt = 0 }
 
-        if (grid == Grid.UNKNOWN && highCnt >= 3) { grid = Grid.OK; Shared.log("Світло є (${"%.0f".format(gridV)} V)") }
+        if (grid == Grid.UNKNOWN && highCnt >= 3) { grid = Grid.OK; Shared.gridOk = true; Shared.log("Світло є (${"%.0f".format(gridV)} V)") }
         if (grid != Grid.LOST && lowCnt >= 2) { grid = Grid.LOST; onLost() }
         else if (grid == Grid.LOST && highCnt >= 10) { grid = Grid.OK; onRestored() }
     }
 
+    private fun aggregate(nowMs: Long, g: Double, b: Double) {
+        val min = nowMs / 60000
+        if (aggMin != min) {
+            if (aggN > 0) {
+                val ts = aggMin * 60
+                val row = JSONArray().put(ts).put(Math.round(gSum / aggN * 10) / 10.0).put(Math.round(bSum / aggN * 100) / 100.0)
+                    .put(Math.round(pSum / aggN)).put(if (gSum / aggN >= 150) 1 else 0).put(Math.round(socSum / aggN * 10) / 10.0)
+                try { db.addMinute(ts, gSum / aggN, bSum / aggN, pSum / aggN, gSum / aggN >= 150, socSum / aggN) } catch (e: Exception) { Shared.log("БД: " + e.message) }
+                pending.add(row)
+                while (pending.size > 40) pending.removeAt(0)
+            }
+            aggMin = min; aggN = 0; gSum = 0.0; bSum = 0.0; pSum = 0.0; socSum = 0.0
+        }
+        aggN++; gSum += g; bSum += b; pSum += pLoad; socSum += Shared.soc
+        if (nowMs - lastPub > 10 * 60_000L && pending.isNotEmpty()) publish()
+    }
+
+    private fun publish() {
+        lastPub = System.currentTimeMillis()
+        val live = Shared.live ?: return
+        val o = JSONObject()
+        o.put("t", live.ts); o.put("g", live.grid); o.put("b", live.batt)
+        o.put("soc", Math.round(Shared.soc * 10) / 10.0); o.put("p", live.pLoad)
+        o.put("left", Shared.leftMinutes(Shared.soc, Shared.loadAvg, capWh))
+        o.put("ok", Shared.gridOk != false); o.put("o", Shared.outageStart); o.put("lp", live.loadPct)
+        val rows = JSONArray(); for (r in pending) rows.put(r)
+        o.put("rows", rows)
+        val ev = JSONArray()
+        for (e in db.events(System.currentTimeMillis() / 1000 - 3 * 86400)) ev.put(JSONArray().put(e[0]).put(e[1]))
+        o.put("ev", ev)
+        val body = o.toString()
+        val t = topic
+        pending.clear()
+        thread { val err = Net.publish(t, body); if (err != null) Shared.log("Дружині: $err") }
+    }
+
     private fun onLost() {
         Shared.log("СВІТЛО ЗНИКЛО")
+        Shared.gridOk = false
+        Shared.outageStart = System.currentTimeMillis() / 1000
+        try { db.outageStart(Shared.outageStart) } catch (_: Exception) {}
+        val tp = topic
+        thread { Net.publish("$tp-alerts", "Світло зникло. Заряд ≈ ${Shared.soc.toInt()}%", "GridGuard", "high") }
+        publish()
         for (r in restoreJobs) h.removeCallbacks(r)
         restoreJobs.clear()
         alert("Світло зникло")
@@ -272,7 +344,7 @@ class BridgeService : Service() {
         if (!autoCut) { Shared.log("Автовимкнення вимкнено в налаштуваннях"); return }
         if (t == null) { Shared.log("Немає ключів Tuya — розетки не вимикаю"); return }
         cutByApp = true
-        for (d in devices) {
+        for (d in Devices.list(this).filter { it.cut }) {
             thread {
                 val err = try { t.setSwitch(d.id, false) } catch (e: Exception) { "виняток " + e.message }
                 Shared.log("Вимкнено ${d.name}: " + (err ?: "ок"))
@@ -282,10 +354,16 @@ class BridgeService : Service() {
 
     private fun onRestored() {
         Shared.log("Світло повернулось")
+        Shared.gridOk = true
+        try { db.outageEnd(System.currentTimeMillis() / 1000) } catch (_: Exception) {}
+        Shared.outageStart = 0
+        val tp = topic
+        thread { Net.publish("$tp-alerts", "Світло повернулось. Заряд ≈ ${Shared.soc.toInt()}%", "GridGuard", "default") }
+        publish()
         alert("Світло повернулось. Увімкну розетки через $restoreWaitMin хв")
         val t = tuya ?: return
         if (!cutByApp) return
-        for (d in devices) {
+        for (d in Devices.list(this).filter { it.cut }) {
             val m = d.restoreMin ?: continue
             val r = Runnable {
                 thread {
