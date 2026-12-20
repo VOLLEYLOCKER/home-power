@@ -82,6 +82,7 @@ class BridgeService : Service() {
     private lateinit var db: Db
     private val sOn = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val sNext = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val dbgAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val devBusy = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private var sampAt = 0L
     private var skMin = 0L
@@ -443,7 +444,13 @@ class BridgeService : Service() {
                 try {
                     val m = TuyaLocal.dps(d.id)
                     val on = m?.get("1") ?: m?.get("switch_1")
-                    if (on == null) { sNext[d.id] = System.currentTimeMillis() + 30_000; sOn.remove(d.id) } else sOn[d.id] = (on == "true")
+                    if (on == null) {
+                        sNext[d.id] = System.currentTimeMillis() + 30_000; sOn.remove(d.id)
+                        if (System.currentTimeMillis() - (dbgAt[d.id] ?: 0L) > 120_000) { dbgAt[d.id] = System.currentTimeMillis(); Shared.log("Розетка ${d.name}: немає відповіді (${TuyaLocal.errs[d.id] ?: "немає IP"})") }
+                    } else {
+                        sOn[d.id] = (on == "true")
+                        if ((dbgAt["d" + d.id] ?: 0L) == 0L) { dbgAt["d" + d.id] = 1L; Shared.log("DPS ${d.name}: ${TuyaLocal.lastDps[d.id]}") }
+                    }
                 } catch (e: Exception) { Shared.log("опит ${d.name}: " + e) }
                 devBusy.remove(d.id)
             }

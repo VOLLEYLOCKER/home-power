@@ -16,6 +16,8 @@ object TuyaLocal {
     private val conn = ConcurrentHashMap<String, Pair<String, Int>>() // id -> ip, версія
     private val scanLock = Any()
     @Volatile private var lastScan = 0L
+    val errs = ConcurrentHashMap<String, String>()
+    val lastDps = ConcurrentHashMap<String, String>()
 
     private fun p() = ctx?.getSharedPreferences("tuya_lan", Context.MODE_PRIVATE)
 
@@ -52,10 +54,17 @@ object TuyaLocal {
             if (c == null) null else try {
                 TuyaLan(c.first, id, key(id), c.second, 1500).use { l ->
                     val m = l.query()
-                    m["19"]?.toDoubleOrNull()?.let { Shared.watts[id] = it / 10.0 }
+                    lastDps[id] = m.toString()
+                    val p19 = m["19"]?.toDoubleOrNull()
+                    if (p19 != null) Shared.watts[id] = p19 / 10.0
+                    else {
+                        val ma = m["18"]?.toDoubleOrNull(); val dv = m["20"]?.toDoubleOrNull()
+                        if (ma != null && dv != null) Shared.watts[id] = ma / 1000.0 * dv / 10.0
+                    }
+                    errs.remove(id)
                     m
                 }
-            } catch (_: Exception) { null }
+            } catch (e: Exception) { errs[id] = e.toString(); null }
         }
         var r = tryOnce()
         if (r == null && loadCache(id) != null) { forget(id); }
