@@ -22,6 +22,17 @@ object Shared {
     @Volatile var loadAvg: Double = 0.0    // згладжене навантаження, Вт
     @Volatile var remote: Remote? = null
     @Volatile var remoteErr: String = ""
+    /** Розетка для показу: on/w можуть бути null (невідомо). */
+    class Sock(val id: String, val name: String, val on: Boolean?, val w: Double?, val cut: Boolean)
+    /** Станція — локальний опит, перегляд — те, що прийшло від станції. */
+    @Volatile var socks: List<Sock> = emptyList()
+    @Volatile var curLoadLevel: Int = 0
+    @Volatile var hubIp: String = ""
+    @Volatile var socksAt: Long = 0
+
+    fun loadLevel(p: Int) = when { p >= 2000 -> 3; p >= 1000 -> 2; p >= 400 -> 1; else -> 0 }
+    fun loadText(l: Int) = when (l) { 3 -> "ТРИВОГА! Ви використовуєте більше, ніж 2 кВт"; 2 -> "Ви використовуєте більше, ніж 1 кВт"; 1 -> "Ви використовуєте більше, ніж 400 Вт"; else -> "" }
+
     /** Остання потужність кожної розетки, Вт (локальне опитування). */
     val watts = java.util.concurrent.ConcurrentHashMap<String, Double>()
 

@@ -1,0 +1,101 @@
+package ua.home.gridguard
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
+import android.os.Build
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Самооновлення: беремо найновіший APK з GitHub Releases (репозиторій публічний, ключі не потрібні). */
+object Updater {
+    private const val API = "https://api.github.com/repos/VOLLEYLOCKER/home-power/releases/tags/latest"
+    private const val ACTION = "ua.home.gridguard.INSTALL_RESULT"
+    @Volatile private var busy = false
+    @Volatile var info: String = ""
+
+    private fun myVersion(ctx: Context): Long {
+        val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+        return if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
+    }
+
+    fun canInstall(ctx: Context) = ctx.packageManager.canRequestPackageInstalls()
+
+    private fun get(u: String): HttpURLConnection {
+        val c = URL(u).openConnection() as HttpURLConnection
+        c.connectTimeout = 10000; c.readTimeout = 30000
+        c.setRequestProperty("User-Agent", "GridGuard")
+        return c
+    }
+
+    fun check(ctx: Context, manual: Boolean) {
+        if (busy) return
+        busy = true
+        try {
+            val c = get(API)
+            if (c.responseCode !in 200..299) { info = "GitHub: код ${c.responseCode}"; return }
+            val j = JSONObject(c.inputStream.bufferedReader().readText())
+            val remote = j.optString("name").removePrefix("v").trim().toLongOrNull() ?: run { info = "Немає номера версії"; return }
+            val mine = myVersion(ctx)
+            if (remote <= mine) { info = "Встановлена остання версія ($mine)"; return }
+            val assets = j.optJSONArray("assets")
+            if (assets == null || assets.length() == 0) { info = "У релізі немає файлу"; return }
+            if (!canInstall(ctx)) { info = "Є нова версія $remote, але не дозволено встановлення"; notifyText(ctx, "Є нова версія GridGuard. Відкрийте Налаштування і дозвольте оновлення"); return }
+            info = "Завантажую версію $remote…"
+            val f = File(ctx.cacheDir, "update.apk")
+            val d = get(assets.getJSONObject(0).getString("browser_download_url"))
+            d.connectTimeout = 15000; d.readTimeout = 60000
+            d.inputStream.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+            if (f.length() < 100_000) { info = "Файл оновлення пошкоджено"; return }
+            install(ctx, f)
+            info = "Встановлюю версію $remote…"
+        } catch (e: Exception) { info = "Оновлення: " + e.message }
+        finally { busy = false }
+    }
+
+    private fun install(ctx: Context, f: File) {
+        val pi = ctx.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        val id = pi.createSession(params)
+        pi.openSession(id).use { s ->
+            f.inputStream().use { i -> s.openWrite("gg.apk", 0, f.length()).use { o -> i.copyTo(o); s.fsync(o) } }
+            val rcv = object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    val st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
+                    if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                        @Suppress("DEPRECATION") val act = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                        if (act != null) {
+                            act.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            val pend = PendingIntent.getActivity(c, 1, act, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                            notifyText(c, "Натисніть, щоб встановити оновлення GridGuard", pend)
+                        }
+                    } else if (st != PackageInstaller.STATUS_SUCCESS) {
+                        info = "Не вдалось встановити: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                        try { c.applicationContext.unregisterReceiver(this) } catch (_: Exception) {}
+                    }
+                }
+            }
+            val app = ctx.applicationContext
+            if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(rcv, IntentFilter(ACTION), Context.RECEIVER_NOT_EXPORTED) else app.registerReceiver(rcv, IntentFilter(ACTION))
+            val pend = PendingIntent.getBroadcast(app, id, Intent(ACTION).setPackage(app.packageName), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            s.commit(pend.intentSender)
+        }
+    }
+
+    private fun notifyText(ctx: Context, text: String, pend: PendingIntent? = null) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("upd", "Оновлення", NotificationManager.IMPORTANCE_DEFAULT))
+        val b = android.app.Notification.Builder(ctx, "upd").setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("GridGuard").setContentText(text).setAutoCancel(true)
+        if (pend != null) b.setContentIntent(pend)
+        nm.notify(30, b.build())
+    }
+}

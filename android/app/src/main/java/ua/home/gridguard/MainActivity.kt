@@ -21,6 +21,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -49,6 +52,9 @@ class MainActivity : Activity() {
     private var tuya: Tuya? = null
     private var viewerBusy = false
     private var viewerAt = 0L
+    private var updAt = 0L
+    private var lanFail = 0L
+    private var ntfyAt = 0L
 
     private val BG = 0xFF0F1318.toInt(); private val CARD = 0xFF1A2027.toInt(); private val TILE = 0xFF232B33.toInt()
     private val SEC = 0xFF9AA5B1.toInt(); private val YEL = 0xFFEF9F27.toInt(); private val GRN = 0xFF63A02A.toInt()
@@ -163,7 +169,7 @@ class MainActivity : Activity() {
         if (!viewMode && prefs.getBoolean("run", false)) ensureService()
     }
 
-    private fun tabNames() = if (viewMode) listOf("Головна", "Відключення", "Налаштування") else listOf("Головна", "Відключення", "Розетки", "Налаштування")
+    private fun tabNames() = if (viewMode) listOf("Головна", "Відключення", "Розетки", "Налаштування") else listOf("Головна", "Відключення", "Розетки", "Налаштування")
 
     private fun buildTabs() {
         tabsRow.removeAllViews()
@@ -184,8 +190,9 @@ class MainActivity : Activity() {
         super.onResume()
         h.removeCallbacksAndMessages(null)
         Schedule.refresh()
+        if (System.currentTimeMillis() - updAt > 3600_000L) { updAt = System.currentTimeMillis(); thread { Updater.check(applicationContext, false) } }
         h.post(object : Runnable { override fun run() {
-            if (tabKey() == "Головна" && System.currentTimeMillis() - lastTouch > 6000) render(false)
+            if ((tabKey() == "Головна" || (viewMode && tabKey() == "Розетки")) && System.currentTimeMillis() - lastTouch > 6000) render(false)
             h.postDelayed(this, 5000) } })
     }
 
@@ -217,6 +224,12 @@ class MainActivity : Activity() {
             col.addView(tv("Чекаю на дані…", 18f, Color.WHITE, true))
             col.addView(tv(if (viewMode) (Shared.remoteErr.ifEmpty { "Жду дані від станції" }) else Shared.status, 13f, SEC))
             return
+        }
+        val lvl = if (viewMode) Shared.loadLevel(v.p) else Shared.curLoadLevel
+        if (lvl > 0) {
+            val bn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = bg(if (lvl == 3) RED else if (lvl == 2) 0xFFE67E22.toInt() else YEL, 10); setPadding(dp(12), dp(10), dp(12), dp(10)) }
+            bn.addView(tv(Shared.loadText(lvl) + " (${v.p} Вт)", 14f, if (lvl == 1) Color.BLACK else Color.WHITE, true))
+            col.addView(bn, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(8)) })
         }
         val age = now() - v.ts
         val st = card()
@@ -348,6 +361,7 @@ class MainActivity : Activity() {
 
     // ================= РОЗЕТКИ =================
     private fun sockets(col: LinearLayout) {
+        if (viewMode) { socketsView(col); return }
         val t = tuya
         val c = card("Розетки", "Tuya")
         if (t == null) { c.addView(tv("Введіть ключі Tuya в Налаштуваннях", 13f, SEC)); col.addView(c); return }
@@ -436,6 +450,17 @@ class MainActivity : Activity() {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, topicE.text.toString().trim()) }, "Код станції"))
             }
         }
+        btn("Перевірити оновлення") { thread { Updater.check(applicationContext, true); h.post { render(true) } } }
+        if (!Updater.canInstall(this)) btn("Дозволити автооновлення") {
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+        }
+        btn("Експорт налаштувань та історії") {
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"; putExtra(Intent.EXTRA_TITLE, "gridguard-backup.json") }, 101)
+        }
+        btn("Імпорт налаштувань та історії") {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, 102)
+        }
+        if (Updater.info.isNotEmpty()) bc.addView(tv(Updater.info, 12f, SEC))
         col.addView(bc)
         val lc = card("Журнал")
         lc.addView(tv(Shared.status, 13f, Color.WHITE)); lc.addView(tv(Shared.logText(), 11f, SEC))
@@ -486,33 +511,131 @@ class MainActivity : Activity() {
     }
 
     // ================= ПЕРЕГЛЯД (дружина) =================
+
+    private fun lanOk() = Shared.hubIp.isNotEmpty() && System.currentTimeMillis() - lanFail > 60000
+
+    private fun socketsView(col: LinearLayout) {
+        val c = card("Розетки", if (lanOk()) "по Wi-Fi вдома" else "через інтернет")
+        val ss = Shared.socks
+        if (ss.isEmpty()) { c.addView(tv(Shared.remoteErr.ifEmpty { "Чекаю дані від станції…" }, 13f, SEC)); col.addView(c); return }
+        for (d in ss) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
+            val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            names.addView(tv(d.name, 15f))
+            names.addView(tv(when (d.on) { true -> "увімкнено"; false -> "вимкнено"; null -> "стан невідомий" } + (if (d.w != null && d.on == true) " · ${d.w.toInt()} Вт" else ""), 12f, if (d.on == true) GRN else SEC))
+            row.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Switch(this).apply { isChecked = d.on == true; setOnClickListener { sendCmd(d.id, isChecked) } })
+            c.addView(row)
+        }
+        col.addView(c)
+        val bc = card()
+        bc.addView(Button(this).apply { text = "Вимкнути все важке"; setOnClickListener { sendCmd("all", false) } })
+        if (!lanOk()) bc.addView(tv("Поза домом команда йде через інтернет — виконується за 5–15 секунд.", 12f, SEC))
+        col.addView(bc)
+    }
+
+    private fun hubGet(path: String, readMs: Int): JSONObject? {
+        val ip = Shared.hubIp.ifEmpty { prefs.getString("hubip", "") ?: "" }
+        if (ip.isEmpty()) return null
+        val tp = prefs.getString("topic", "") ?: ""
+        return try {
+            val c = URL("http://$ip:8787$path" + (if (path.contains('?')) "&" else "?") + "k=" + URLEncoder.encode(tp, "UTF-8")).openConnection() as HttpURLConnection
+            c.connectTimeout = 1500; c.readTimeout = readMs
+            if (c.responseCode != 200) null else JSONObject(c.inputStream.bufferedReader().readText())
+        } catch (_: Exception) { null }
+    }
+
+    private fun sendCmd(id: String, on: Boolean) {
+        thread {
+            val j = hubGet("/c?id=" + URLEncoder.encode(id, "UTF-8") + "&on=" + (if (on) 1 else 0), 10000)
+            if (j != null && j.has("t")) {
+                parseRemote(j); Shared.hubIp = j.optString("ip", Shared.hubIp)
+                val r = j.optString("r", "ok")
+                if (r != "ok") h.post { Toast.makeText(this, r, Toast.LENGTH_LONG).show() }
+            } else {
+                lanFail = System.currentTimeMillis()
+                val tp = prefs.getString("topic", "") ?: ""
+                val err = Net.publish("$tp-cmd", JSONObject().put("id", id).put("on", on).toString())
+                h.post { Toast.makeText(this, err ?: "Команду надіслано через інтернет", Toast.LENGTH_SHORT).show() }
+                try { Thread.sleep(6000) } catch (_: Exception) {}
+                viewerAt = 0
+            }
+            h.post { render(false) }
+        }
+    }
+
+    private fun parseRemote(last: JSONObject) {
+        Shared.remote = Shared.Remote(last.getLong("t"), last.getDouble("g"), last.getDouble("b"), last.getDouble("soc"), last.getInt("p"),
+            last.getInt("left"), last.getBoolean("ok"), last.optLong("o", 0), last.optInt("lp", 0))
+        val ip = last.optString("ip", "")
+        if (ip.isNotEmpty()) { Shared.hubIp = ip; prefs.edit().putString("hubip", ip).apply() }
+        val sa = last.optJSONArray("socks")
+        if (sa != null) {
+            val l = ArrayList<Shared.Sock>()
+            for (i in 0 until sa.length()) {
+                val o = sa.getJSONObject(i)
+                val st = o.optInt("s", -1)
+                l.add(Shared.Sock(o.getString("i"), o.getString("n"), if (st < 0) null else st == 1, if (o.has("w")) o.getDouble("w") else null, o.optBoolean("c")))
+            }
+            Shared.socks = l; Shared.socksAt = System.currentTimeMillis()
+        }
+        Shared.remoteErr = ""
+    }
+
     private fun pollViewer() {
-        if (viewerBusy || System.currentTimeMillis() - viewerAt < 60000) return
+        val lan = lanOk()
+        if (viewerBusy || System.currentTimeMillis() - viewerAt < (if (lan) 4000 else 60000)) return
         val tp = prefs.getString("topic", "") ?: ""
         if (tp.isBlank()) { Shared.remoteErr = "Введіть код станції в Налаштуваннях"; return }
+        if (Shared.hubIp.isEmpty()) Shared.hubIp = prefs.getString("hubip", "") ?: ""
         viewerBusy = true; viewerAt = System.currentTimeMillis()
         thread {
-            try {
-                val msgs = Net.fetch(tp)
-                var last: JSONObject? = null
-                for (j in msgs) {
-                    val rows = j.optJSONArray("rows")
-                    if (rows != null) for (i in 0 until rows.length()) {
-                        val r = rows.getJSONArray(i)
-                        db.addMinute(r.getLong(0), r.getDouble(1), r.getDouble(2), r.getDouble(3), r.getInt(4) == 1, r.getDouble(5))
+            var done = false
+            if (lanOk()) {
+                val j = hubGet("/s", 6000)
+                if (j != null && j.has("t")) { parseRemote(j); done = true } else lanFail = System.currentTimeMillis()
+            }
+            if (!done || System.currentTimeMillis() - ntfyAt > 600_000) {
+                try {
+                    ntfyAt = System.currentTimeMillis()
+                    val msgs = Net.fetch(tp)
+                    var last: JSONObject? = null
+                    for (j in msgs) {
+                        val rows = j.optJSONArray("rows")
+                        if (rows != null) for (i in 0 until rows.length()) {
+                            val r = rows.getJSONArray(i)
+                            db.addMinute(r.getLong(0), r.getDouble(1), r.getDouble(2), r.getDouble(3), r.getInt(4) == 1, r.getDouble(5))
+                        }
+                        val ev = j.optJSONArray("ev")
+                        if (ev != null) for (i in 0 until ev.length()) { val e = ev.getJSONArray(i); db.upsertEvent(e.getLong(0), e.getLong(1)) }
+                        last = j
                     }
-                    val ev = j.optJSONArray("ev")
-                    if (ev != null) for (i in 0 until ev.length()) { val e = ev.getJSONArray(i); db.upsertEvent(e.getLong(0), e.getLong(1)) }
-                    last = j
-                }
-                if (last != null) {
-                    Shared.remote = Shared.Remote(last.getLong("t"), last.getDouble("g"), last.getDouble("b"), last.getDouble("soc"), last.getInt("p"),
-                        last.getInt("left"), last.getBoolean("ok"), last.optLong("o", 0), last.optInt("lp", 0))
-                    Shared.remoteErr = ""
-                } else Shared.remoteErr = "Від станції ще немає даних (за 12 годин)"
-            } catch (e: Exception) { Shared.remoteErr = "Помилка: " + e.message }
+                    if (last != null) { if (!done) parseRemote(last) }
+                    else if (!done) Shared.remoteErr = "Від станції ще немає даних (за 12 годин)"
+                } catch (e: Exception) { if (!done) Shared.remoteErr = "Помилка: " + e.message }
+            }
             viewerBusy = false
             h.post { render(false) }
+        }
+    }
+
+    // ================= ЕКСПОРТ / ІМПОРТ / ОНОВЛЕННЯ =================
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        val u = data?.data ?: return
+        if (res != RESULT_OK) return
+        if (req == 101) thread {
+            try { contentResolver.openOutputStream(u)!!.use { Backup.export(this, it) }; h.post { Toast.makeText(this, "Збережено. Файл містить ключі Tuya — не передавайте його чужим", Toast.LENGTH_LONG).show() } }
+            catch (e: Exception) { h.post { Toast.makeText(this, "Помилка експорту: " + e.message, Toast.LENGTH_LONG).show() } }
+        }
+        if (req == 102) thread {
+            try {
+                contentResolver.openInputStream(u)!!.use { Backup.import(this, it) }
+                h.post {
+                    Toast.makeText(this, "Імпортовано. Перезапускаю", Toast.LENGTH_LONG).show()
+                    stopService(Intent(this, BridgeService::class.java)); recreate()
+                }
+            } catch (e: Exception) { h.post { Toast.makeText(this, "Помилка імпорту: " + e.message, Toast.LENGTH_LONG).show() } }
         }
     }
 }

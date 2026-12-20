@@ -14,6 +14,10 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.content.Intent
+import org.json.JSONObject
+import java.net.URL
+import java.net.HttpURLConnection
+import java.net.NetworkInterface
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
@@ -77,6 +81,16 @@ class BridgeService : Service() {
     private var topic = ""
     private var capWh = 2800.0
     private lateinit var db: Db
+    private val sOn = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private val sNext = HashMap<String, Long>()
+    private val sBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var sAt = 0L
+    private var server: HubServer? = null
+    @Volatile private var cmdRun = false
+    private var cmdStarted = false
+    private var loadLevel = 0
+    private var lvlAt = 0L
+    private var lastUpd = 0L
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -86,6 +100,13 @@ class BridgeService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("main", "GridGuard", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel("alert", "Світло", NotificationManager.IMPORTANCE_HIGH))
+        val snd = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build()
+        val alm = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).build()
+        nm.createNotificationChannel(NotificationChannel("load1", "Споживання > 400 Вт", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false) })
+        nm.createNotificationChannel(NotificationChannel("load2", "Споживання > 1 кВт", NotificationManager.IMPORTANCE_HIGH).apply { setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, snd) })
+        nm.createNotificationChannel(NotificationChannel("load3", "ТРИВОГА > 2 кВт", NotificationManager.IMPORTANCE_HIGH).apply {
+            setSound(android.provider.Settings.System.DEFAULT_ALARM_ALERT_URI, alm); enableVibration(true); vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 600)
+        })
         val n = notif("Запуск…", "main")
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         else startForeground(1, n)
@@ -113,12 +134,17 @@ class BridgeService : Service() {
         tuya = if (id.isNotEmpty() && sec.isNotEmpty()) Tuya(id, sec) else null
         Shared.log("Старт. Tuya: " + (if (tuya != null) "є ключі" else "НЕМАЄ ключів") + ", автовимкнення: " + autoCut)
         h.removeCallbacksAndMessages(null)
+        server?.stop()
+        server = HubServer(topic, { stateJson() }, { id, on -> runCmd(id, on) }).also { it.start() }
+        startCmdListener()
         connect()
         h.postDelayed(tick, 1000)
         return START_STICKY
     }
 
     override fun onDestroy() {
+        cmdRun = false; cmdStarted = false
+        server?.stop()
         h.removeCallbacksAndMessages(null)
         try { gatt?.close() } catch (_: Exception) {}
         try { wake?.release() } catch (_: Exception) {}
@@ -224,6 +250,7 @@ class BridgeService : Service() {
     private val tick = object : Runnable {
         override fun run() {
             try { poll() } catch (e: Exception) { Shared.log("poll: " + e.message) }
+            try { pollSocks() } catch (e: Exception) { Shared.log("розетки: " + e.message) }
             try { scheduleCheck(System.currentTimeMillis()) } catch (e: Exception) { Shared.log("графік: " + e.message) }
             h.postDelayed(this, 1000)
         }
@@ -292,6 +319,7 @@ class BridgeService : Service() {
         Shared.soc = if (Shared.soc < 0) raw else Shared.soc * 0.98 + raw * 0.02
         Shared.loadAvg = if (Shared.loadAvg <= 0) pLoad.toDouble() else Shared.loadAvg * 0.95 + pLoad * 0.05
         aggregate(nowMs, gridV, batt)
+        checkLoad()
 
         if (gridV < 150.0) { lowCnt++; highCnt = 0 }
         else if (gridV >= 180.0) { highCnt++; lowCnt = 0 }
@@ -319,14 +347,46 @@ class BridgeService : Service() {
         if (nowMs - lastPub > 10 * 60_000L && pending.isNotEmpty()) publish()
     }
 
-    private fun publish() {
-        lastPub = System.currentTimeMillis()
-        val live = Shared.live ?: return
+    private fun localIp(): String {
+        try {
+            for (ni in NetworkInterface.getNetworkInterfaces()) for (a in ni.inetAddresses) {
+                val ip = a.hostAddress ?: continue
+                if (!a.isLoopbackAddress && a is java.net.Inet4Address && a.isSiteLocalAddress) return ip
+            }
+        } catch (_: Exception) {}
+        return ""
+    }
+
+    private fun buildSocks(): JSONArray {
+        val arr = JSONArray()
+        for (d in Devices.list(this)) {
+            val o = JSONObject()
+            o.put("i", d.id); o.put("n", d.name); o.put("c", d.cut)
+            val st = sOn[d.id]
+            o.put("s", if (st == null) -1 else if (st) 1 else 0)
+            val w = Shared.watts[d.id]
+            if (w != null && st == true) o.put("w", Math.round(w * 10) / 10.0)
+            arr.put(o)
+        }
+        return arr
+    }
+
+    private fun baseJson(): JSONObject? {
+        val live = Shared.live ?: return null
         val o = JSONObject()
         o.put("t", live.ts); o.put("g", live.grid); o.put("b", live.batt)
         o.put("soc", Math.round(Shared.soc * 10) / 10.0); o.put("p", live.pLoad)
         o.put("left", Shared.leftMinutes(Shared.soc, Shared.loadAvg, capWh))
         o.put("ok", Shared.gridOk != false); o.put("o", Shared.outageStart); o.put("lp", live.loadPct)
+        o.put("socks", buildSocks()); o.put("ip", localIp())
+        return o
+    }
+
+    private fun stateJson(): JSONObject = baseJson() ?: JSONObject().put("err", "нема даних")
+
+    private fun publish() {
+        lastPub = System.currentTimeMillis()
+        val o = baseJson() ?: return
         val rows = JSONArray(); for (r in pending) rows.put(r)
         o.put("rows", rows)
         val ev = JSONArray()
@@ -336,6 +396,94 @@ class BridgeService : Service() {
         val t = topic
         pending.clear()
         thread { val err = Net.publish(t, body); if (err != null) Shared.log("Дружині: $err") }
+    }
+
+    // ---------------- Розетки: опит по Wi-Fi, команди від інших телефонів ----------------
+
+    private fun pollSocks() {
+        val now = System.currentTimeMillis()
+        if (now - sAt < 10_000 || !sBusy.compareAndSet(false, true)) return
+        sAt = now
+        thread {
+            try {
+                for (d in Devices.list(this)) {
+                    if (!TuyaLocal.hasKey(d.id)) continue
+                    if ((sNext[d.id] ?: 0L) > System.currentTimeMillis()) continue
+                    val m = TuyaLocal.dps(d.id)
+                    val on = m?.get("1") ?: m?.get("switch_1")
+                    if (on == null) { sNext[d.id] = System.currentTimeMillis() + 60_000; sOn.remove(d.id) } else sOn[d.id] = (on == "true")
+                }
+                Shared.socksAt = System.currentTimeMillis()
+            } catch (e: Exception) { Shared.log("опит розеток: " + e.message) }
+            sBusy.set(false)
+        }
+    }
+
+    /** Команда від іншого телефону: тільки по Wi-Fi, хмару Tuya не чіпаємо. */
+    private fun runCmd(id: String, on: Boolean): String {
+        if (id == "refresh") return "ok"
+        val ids = if (id == "all") Devices.list(this).filter { it.cut }.map { it.id } else listOf(id)
+        var bad = 0
+        for (x in ids) {
+            val name = Devices.list(this).firstOrNull { it.id == x }?.name ?: x
+            if (TuyaLocal.setSwitch(x, on)) { sOn[x] = on; sNext.remove(x); Shared.log("З телефону: $name → " + (if (on) "увімкнено" else "вимкнено")) }
+            else { bad++; Shared.log("З телефону: $name не відповідає по Wi-Fi") }
+        }
+        return if (bad == 0) "ok" else "не відповідає по Wi-Fi: $bad"
+    }
+
+    private fun startCmdListener() {
+        if (cmdStarted) return
+        cmdStarted = true; cmdRun = true
+        thread {
+            val seen = ArrayList<String>()
+            while (cmdRun) {
+                try {
+                    val c = URL("https://ntfy.sh/$topic-cmd/json?since=30s").openConnection() as HttpURLConnection
+                    c.connectTimeout = 10000; c.readTimeout = 120000
+                    c.inputStream.bufferedReader().use { r ->
+                        while (cmdRun) {
+                            val l = r.readLine() ?: break
+                            if (l.isBlank()) continue
+                            val o = JSONObject(l)
+                            if (o.optString("event") != "message") continue
+                            val mid = o.optString("id")
+                            if (seen.contains(mid)) continue
+                            seen.add(mid); while (seen.size > 50) seen.removeAt(0)
+                            if (System.currentTimeMillis() / 1000 - o.optLong("time") > 60) continue
+                            val j = try { JSONObject(o.optString("message")) } catch (_: Exception) { continue }
+                            val res = runCmd(j.optString("id"), j.optBoolean("on"))
+                            Shared.log("Команда через інтернет: ${j.optString("id")} → $res")
+                            publish()
+                        }
+                    }
+                } catch (_: Exception) {}
+                if (cmdRun) try { Thread.sleep(5000) } catch (_: Exception) {}
+            }
+        }
+    }
+
+    // ---------------- Сповіщення про споживання ----------------
+
+    private fun checkLoad() {
+        val p = Shared.loadAvg.toInt()
+        val thr = intArrayOf(0, 400, 1000, 2000)
+        var l = Shared.loadLevel(p)
+        if (l < loadLevel && p > thr[loadLevel] * 0.9) l = loadLevel
+        val now = System.currentTimeMillis()
+        val nm = getSystemService(NotificationManager::class.java)
+        if (l > loadLevel || (l == 3 && now - lvlAt > 300_000)) {
+            lvlAt = now
+            val txt = Shared.loadText(l) + " (≈ $p Вт)"
+            val n = Notification.Builder(this, "load$l").setSmallIcon(android.R.drawable.ic_dialog_alert)
+                .setContentTitle("GridGuard").setContentText(txt).setAutoCancel(true).build()
+            if (l == 3) n.flags = n.flags or Notification.FLAG_INSISTENT
+            nm.notify(20 + l, n)
+            if (l >= 2) { val tp = topic; thread { Net.publish("$tp-alerts", txt, "GridGuard", if (l == 3) "max" else "high") } }
+        }
+        if (l < loadLevel) for (k in l + 1..3) nm.cancel(20 + k)
+        loadLevel = l
+        Shared.curLoadLevel = l
     }
 
     private fun onLost() {
@@ -385,6 +533,7 @@ class BridgeService : Service() {
 
     /** Графік ДТЕК: за 5 хв до відключення вимикаємо наперед; якщо світло так і не зникло — вмикаємо після кінця вікна. */
     private fun scheduleCheck(now: Long) {
+        if (now - lastUpd > 6 * 3600_000L) { lastUpd = now; thread { Updater.check(applicationContext, false) } }
         if (now - lastSched < 10_000) return
         lastSched = now
         Schedule.refresh()

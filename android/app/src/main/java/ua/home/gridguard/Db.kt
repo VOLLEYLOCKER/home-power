@@ -25,6 +25,28 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "gg.db", null
     }
 
     @Synchronized
+    fun inTx(f: () -> Unit) {
+        val d = writableDatabase
+        d.beginTransaction()
+        try { f(); d.setTransactionSuccessful() } finally { d.endTransaction() }
+    }
+
+    /** Пише в поточний JSON-об'єкт два поля: "m" (хвилини) і "ev" (відключення). */
+    @Synchronized
+    fun exportTo(w: android.util.JsonWriter) {
+        w.name("m").beginArray()
+        val c = readableDatabase.rawQuery("SELECT ts,g,b,p,ong,soc FROM m ORDER BY ts", null)
+        while (c.moveToNext()) {
+            w.beginArray(); w.value(c.getLong(0)); w.value(c.getDouble(1)); w.value(c.getDouble(2)); w.value(c.getDouble(3)); w.value(c.getLong(4)); w.value(c.getDouble(5)); w.endArray()
+        }
+        c.close(); w.endArray()
+        w.name("ev").beginArray()
+        val e = readableDatabase.rawQuery("SELECT s,e FROM ev ORDER BY s", null)
+        while (e.moveToNext()) { w.beginArray(); w.value(e.getLong(0)); w.value(e.getLong(1)); w.endArray() }
+        e.close(); w.endArray()
+    }
+
+    @Synchronized
     fun outageStart(ts: Long) {
         upsertEvent(ts, 0)
     }

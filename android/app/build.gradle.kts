@@ -10,8 +10,8 @@ android {
         applicationId = "ua.home.gridguard"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = (project.findProperty("vCode") as String?)?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("vCode") as String?) ?: "1.0"
     }
     signingConfigs {
         getByName("debug") {
