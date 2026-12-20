@@ -1,0 +1,78 @@
+package ua.home.gridguard
+
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.UUID
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+/** Мінімальний клієнт Tuya Cloud (регіон EU): токен + команда вмикання/вимикання розетки. */
+class Tuya(private val clientId: String, private val secret: String) {
+    private val base = "https://openapi.tuyaeu.com"
+    private var token: String? = null
+    private var tokenUntil = 0L
+
+    private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+
+    private fun sha256(s: String) = hex(MessageDigest.getInstance("SHA-256").digest(s.toByteArray()))
+
+    private fun hmac(s: String): String {
+        val m = Mac.getInstance("HmacSHA256")
+        m.init(SecretKeySpec(secret.toByteArray(), "HmacSHA256"))
+        return hex(m.doFinal(s.toByteArray())).uppercase()
+    }
+
+    private fun call(method: String, path: String, body: String?, withToken: Boolean): JSONObject {
+        val t = System.currentTimeMillis().toString()
+        val nonce = UUID.randomUUID().toString()
+        val stringToSign = method + "\n" + sha256(body ?: "") + "\n\n" + path
+        val str = clientId + (if (withToken) token ?: "" else "") + t + nonce + stringToSign
+        val c = URL(base + path).openConnection() as HttpURLConnection
+        c.requestMethod = method
+        c.connectTimeout = 8000
+        c.readTimeout = 8000
+        c.setRequestProperty("client_id", clientId)
+        c.setRequestProperty("sign", hmac(str))
+        c.setRequestProperty("t", t)
+        c.setRequestProperty("sign_method", "HMAC-SHA256")
+        c.setRequestProperty("nonce", nonce)
+        if (withToken) c.setRequestProperty("access_token", token ?: "")
+        if (body != null) {
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body.toByteArray()) }
+        }
+        val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream
+        val text = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
+        return JSONObject(text)
+    }
+
+    @Synchronized
+    private fun ensureToken() {
+        if (token != null && System.currentTimeMillis() < tokenUntil) return
+        token = null
+        val r = call("GET", "/v1.0/token?grant_type=1", null, false)
+        if (!r.optBoolean("success")) throw IllegalStateException("токен: " + r.optString("msg", r.toString()))
+        val res = r.getJSONObject("result")
+        token = res.getString("access_token")
+        tokenUntil = System.currentTimeMillis() + (res.optLong("expire_time", 7200) - 300) * 1000
+    }
+
+    /** true, якщо розетка прийняла команду. */
+    fun setSwitch(device: String, on: Boolean): Boolean {
+        for (attempt in 0..1) {
+            ensureToken()
+            for (code in listOf("switch_1", "switch")) {
+                val body = """{"commands":[{"code":"$code","value":$on}]}"""
+                val r = call("POST", "/v1.0/devices/$device/commands", body, true)
+                if (r.optBoolean("success")) return true
+                val err = r.optInt("code", 0)
+                if (err == 1010 || err == 1011) { token = null; break }
+            }
+            if (token != null) return false
+        }
+        return false
+    }
+}
