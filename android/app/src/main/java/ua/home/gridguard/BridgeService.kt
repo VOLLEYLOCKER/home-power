@@ -14,7 +14,6 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.content.Intent
-import org.json.JSONObject
 import java.net.URL
 import java.net.HttpURLConnection
 import java.net.NetworkInterface
