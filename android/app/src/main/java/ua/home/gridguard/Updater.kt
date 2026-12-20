@@ -54,8 +54,9 @@ object Updater {
             d.connectTimeout = 15000; d.readTimeout = 60000
             d.inputStream.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
             if (f.length() < 100_000) { info = "Файл оновлення пошкоджено"; return }
+            Shared.log("Оновлення: файл завантажено (${f.length() / 1024} КБ), передаю системі")
             install(ctx, f)
-            info = "Встановлюю версію $remote…"
+            info = "Чекаю відповіді системи про версію $remote…"
         } catch (e: Exception) { info = "Оновлення: " + e.message }
         finally { busy = false }
     }
@@ -70,15 +71,19 @@ object Updater {
             val rcv = object : BroadcastReceiver() {
                 override fun onReceive(c: Context, i: Intent) {
                     val st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
+                    Shared.log("Оновлення: статус $st " + (i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""))
                     if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                         @Suppress("DEPRECATION") val act = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                         if (act != null) {
                             act.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            info = "Підтвердіть встановлення у вікні системи"
+                            try { c.startActivity(act) } catch (_: Exception) {}
                             val pend = PendingIntent.getActivity(c, 1, act, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                             notifyText(c, "Натисніть, щоб встановити оновлення GridGuard", pend)
                         }
                     } else if (st != PackageInstaller.STATUS_SUCCESS) {
-                        info = "Не вдалось встановити: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                        info = "Не вдалось встановити (код $st): " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                        Shared.log(info)
                         try { c.applicationContext.unregisterReceiver(this) } catch (_: Exception) {}
                     }
                 }
