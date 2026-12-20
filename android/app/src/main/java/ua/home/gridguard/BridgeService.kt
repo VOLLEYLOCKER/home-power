@@ -356,6 +356,18 @@ class BridgeService : Service() {
         return ""
     }
 
+    /** Адреса станції в Tailscale (100.64.0.0/10), якщо Tailscale увімкнено на цьому телефоні. */
+    private fun tsIp(): String {
+        try {
+            for (ni in NetworkInterface.getNetworkInterfaces()) for (a in ni.inetAddresses) {
+                if (a !is java.net.Inet4Address) continue
+                val b = a.address
+                if ((b[0].toInt() and 0xFF) == 100 && (b[1].toInt() and 0xC0) == 64) return a.hostAddress ?: ""
+            }
+        } catch (_: Exception) {}
+        return ""
+    }
+
     private fun buildSocks(): JSONArray {
         val arr = JSONArray()
         for (d in Devices.list(this)) {
@@ -377,7 +389,7 @@ class BridgeService : Service() {
         o.put("soc", Math.round(Shared.soc * 10) / 10.0); o.put("p", live.pLoad)
         o.put("left", Shared.leftMinutes(Shared.soc, Shared.loadAvg, capWh))
         o.put("ok", Shared.gridOk != false); o.put("o", Shared.outageStart); o.put("lp", live.loadPct)
-        o.put("socks", buildSocks()); o.put("ip", localIp())
+        o.put("socks", buildSocks()); o.put("ip", localIp()); o.put("tip", tsIp())
         return o
     }
 

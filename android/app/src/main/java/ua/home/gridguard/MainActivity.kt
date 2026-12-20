@@ -433,6 +433,14 @@ class MainActivity : Activity() {
         }
         val tp = prefs.getString("topic", "") ?: ""
         topicE = field(c, if (viewMode) "Код станції (скопіюйте з телефону станції)" else "Код для дружини (її застосунок вводить цей код)", tp)
+        if (viewMode) {
+            val tsE = field(c, "Адреса станції в Tailscale (100.x.x.x) — необов'язково, підтягнеться сама", prefs.getString("tsip", "") ?: "")
+            tsE.addTextChangedListener(object : android.text.TextWatcher {
+                override fun afterTextChanged(e: android.text.Editable?) { val v = e.toString().trim(); prefs.edit().putString("tsip", v).apply(); Shared.tsIp = v }
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            })
+        }
         col.addView(c)
 
         val bc = card()
@@ -512,10 +520,10 @@ class MainActivity : Activity() {
 
     // ================= ПЕРЕГЛЯД (дружина) =================
 
-    private fun lanOk() = Shared.hubIp.isNotEmpty() && System.currentTimeMillis() - lanFail > 60000
+    private fun lanOk() = (Shared.hubIp.isNotEmpty() || Shared.tsIp.isNotEmpty()) && System.currentTimeMillis() - lanFail > 60000
 
     private fun socketsView(col: LinearLayout) {
-        val c = card("Розетки", if (lanOk()) "по Wi-Fi вдома" else "через інтернет")
+        val c = card("Розетки", if (!lanOk()) "через інтернет" else if (Shared.viaTs) "Tailscale" else "по Wi-Fi вдома")
         val ss = Shared.socks
         if (ss.isEmpty()) { c.addView(tv(Shared.remoteErr.ifEmpty { "Чекаю дані від станції…" }, 13f, SEC)); col.addView(c); return }
         for (d in ss) {
@@ -535,21 +543,27 @@ class MainActivity : Activity() {
     }
 
     private fun hubGet(path: String, readMs: Int): JSONObject? {
-        val ip = Shared.hubIp.ifEmpty { prefs.getString("hubip", "") ?: "" }
-        if (ip.isEmpty()) return null
+        if (Shared.hubIp.isEmpty()) Shared.hubIp = prefs.getString("hubip", "") ?: ""
+        if (Shared.tsIp.isEmpty()) Shared.tsIp = prefs.getString("tsip", "") ?: ""
         val tp = prefs.getString("topic", "") ?: ""
-        return try {
-            val c = URL("http://$ip:8787$path" + (if (path.contains('?')) "&" else "?") + "k=" + URLEncoder.encode(tp, "UTF-8")).openConnection() as HttpURLConnection
-            c.connectTimeout = 1500; c.readTimeout = readMs
-            if (c.responseCode != 200) null else JSONObject(c.inputStream.bufferedReader().readText())
-        } catch (_: Exception) { null }
+        val order = if (Shared.viaTs) listOf(true, false) else listOf(false, true)
+        for (ts in order) {
+            val ip = if (ts) Shared.tsIp else Shared.hubIp
+            if (ip.isEmpty()) continue
+            try {
+                val c = URL("http://$ip:8787$path" + (if (path.contains('?')) "&" else "?") + "k=" + URLEncoder.encode(tp, "UTF-8")).openConnection() as HttpURLConnection
+                c.connectTimeout = 1500; c.readTimeout = readMs
+                if (c.responseCode == 200) { val j = JSONObject(c.inputStream.bufferedReader().readText()); Shared.viaTs = ts; return j }
+            } catch (_: Exception) {}
+        }
+        return null
     }
 
     private fun sendCmd(id: String, on: Boolean) {
         thread {
             val j = hubGet("/c?id=" + URLEncoder.encode(id, "UTF-8") + "&on=" + (if (on) 1 else 0), 10000)
             if (j != null && j.has("t")) {
-                parseRemote(j); Shared.hubIp = j.optString("ip", Shared.hubIp)
+                parseRemote(j); 
                 val r = j.optString("r", "ok")
                 if (r != "ok") h.post { Toast.makeText(this, r, Toast.LENGTH_LONG).show() }
             } else {
@@ -569,6 +583,8 @@ class MainActivity : Activity() {
             last.getInt("left"), last.getBoolean("ok"), last.optLong("o", 0), last.optInt("lp", 0))
         val ip = last.optString("ip", "")
         if (ip.isNotEmpty()) { Shared.hubIp = ip; prefs.edit().putString("hubip", ip).apply() }
+        val tip = last.optString("tip", "")
+        if (tip.isNotEmpty()) { Shared.tsIp = tip; prefs.edit().putString("tsip", tip).apply() }
         val sa = last.optJSONArray("socks")
         if (sa != null) {
             val l = ArrayList<Shared.Sock>()
@@ -588,6 +604,7 @@ class MainActivity : Activity() {
         val tp = prefs.getString("topic", "") ?: ""
         if (tp.isBlank()) { Shared.remoteErr = "Введіть код станції в Налаштуваннях"; return }
         if (Shared.hubIp.isEmpty()) Shared.hubIp = prefs.getString("hubip", "") ?: ""
+        if (Shared.tsIp.isEmpty()) Shared.tsIp = prefs.getString("tsip", "") ?: ""
         viewerBusy = true; viewerAt = System.currentTimeMillis()
         thread {
             var done = false

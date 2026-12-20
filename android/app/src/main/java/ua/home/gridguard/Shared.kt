@@ -28,6 +28,8 @@ object Shared {
     @Volatile var socks: List<Sock> = emptyList()
     @Volatile var curLoadLevel: Int = 0
     @Volatile var hubIp: String = ""
+    @Volatile var tsIp: String = ""
+    @Volatile var viaTs: Boolean = false
     @Volatile var socksAt: Long = 0
 
     fun loadLevel(p: Int) = when { p >= 2000 -> 3; p >= 1000 -> 2; p >= 400 -> 1; else -> 0 }
