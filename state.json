@@ -66,13 +66,13 @@
    "relay_done": true,
    "cut_id": "2026-12-20T06:55:00+02:00",
    "was_on": true,
-   "restored": false,
+   "restored": true,
    "tries": 1,
    "last_try": "2026-12-20T14:56:36.687172+02:00",
    "prev_on": true,
    "last_cmd": true,
    "last_cmd_at": "2026-12-20T14:56:36.687172+02:00",
-   "confirmed": false
+   "confirmed": true
   },
   "bfcf8d029ddb643a940bax": {}
  },
@@ -83,16 +83,16 @@
    "bf8298e71c215b7391sbr3": 208.8,
    "bf88f44fd2f19e1539nbjh": 207.4,
    "bf704dab6411e7005ehksz": 205.3,
-   "bfcf8d029ddb643a940bax": 205.3
+   "bfcf8d029ddb643a940bax": 206.9
   },
   "on_since": "2026-12-20T13:11:31.697314+02:00",
   "no_grid_since": "2026-12-19T22:41:53.826179+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-20T14:56:36.687172+02:00",
+  "last_ev_on": "2026-12-20T15:01:25.519237+02:00",
   "st_cnt": 0,
   "station_since": null
  },
- "last_log": "2026-12-20T14:56:36.687172+02:00",
+ "last_log": "2026-12-20T15:01:25.519237+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-20T14:56:36.687172+02:00",
  "vcut": null,
@@ -108,5 +108,5 @@
  "diag3": true,
  "diag4": true,
  "quota_notified": false,
- "last_full": "2026-12-20T14:56:36.687172+02:00"
+ "last_full": "2026-12-20T15:01:25.519237+02:00"
 }
