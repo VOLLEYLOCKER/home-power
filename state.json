@@ -3,7 +3,7 @@
   "bf9f8c99ac8efc251eii9s": {
    "cut_id": "2026-12-19T23:55:00+02:00",
    "was_on": true,
-   "restored": false,
+   "restored": true,
    "relay_done": true,
    "cd_target": "2026-12-20T06:55:00+02:00",
    "cd_pending": true,
@@ -14,23 +14,23 @@
    "prev_on": true,
    "last_cmd": true,
    "last_cmd_at": "2026-12-20T04:06:56.245196+02:00",
-   "confirmed": false
+   "confirmed": true
   },
   "bf17f801d08495a5644cds": {
    "cut_id": "2026-12-19T23:55:00+02:00",
    "was_on": true,
    "restored": false,
    "relay_done": true,
-   "cd_target": "2026-12-20T04:10:00+02:00",
+   "cd_target": "2026-12-20T06:55:00+02:00",
    "cd_pending": true,
-   "tries": 0,
-   "last_try": null,
-   "cd_kind": "on",
+   "tries": 1,
+   "last_try": "2026-12-20T04:12:35.765589+02:00",
+   "cd_kind": "off",
    "cd_at": "2026-12-20T03:46:00.212330+02:00",
-   "prev_on": false,
-   "last_cmd": false,
-   "last_cmd_at": "2026-12-20T03:46:00.212330+02:00",
-   "confirmed": true
+   "prev_on": true,
+   "last_cmd": true,
+   "last_cmd_at": "2026-12-20T04:12:35.765589+02:00",
+   "confirmed": false
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
@@ -74,7 +74,7 @@
  "grid": {
   "volt": {
    "bf9f8c99ac8efc251eii9s": 226.4,
-   "bf17f801d08495a5644cds": 226.4,
+   "bf17f801d08495a5644cds": 217.2,
    "bf8298e71c215b7391sbr3": 228.6,
    "bf88f44fd2f19e1539nbjh": 228.0,
    "bf704dab6411e7005ehksz": 215.1,
@@ -83,13 +83,13 @@
   "on_since": "2026-12-20T03:50:52.600974+02:00",
   "no_grid_since": "2026-12-19T22:41:53.826179+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-20T04:06:56.245196+02:00",
+  "last_ev_on": "2026-12-20T04:12:35.765589+02:00",
   "st_cnt": 0,
   "station_since": null
  },
- "last_log": "2026-12-20T04:06:56.245196+02:00",
+ "last_log": "2026-12-20T04:12:35.765589+02:00",
  "ntfy_hello": true,
- "last_restore": "2026-12-20T04:06:56.245196+02:00",
+ "last_restore": "2026-12-20T04:12:35.765589+02:00",
  "vcut": null,
  "cmd_seen": [
   "8MGsCqr4WK2l",
@@ -103,5 +103,5 @@
  "diag3": true,
  "diag4": true,
  "quota_notified": false,
- "last_full": "2026-12-20T04:06:56.245196+02:00"
+ "last_full": "2026-12-20T04:12:35.765589+02:00"
 }
