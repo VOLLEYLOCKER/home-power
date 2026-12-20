@@ -564,10 +564,19 @@ class BridgeService : Service() {
         if (now - lastSched < 10_000) return
         lastSched = now
         Schedule.refresh()
+
+        // Вікно відключення за графіком минуло, а світло є — вмикаємо розетки
         if (cutByApp && grid == Grid.OK && cutUntil > 0 && now >= cutUntil + restoreWaitMin * 60_000L) {
             Shared.log("Вікно відключення за графіком минуло — вмикаю розетки")
             restoreAll(0)
-            val t = tuya ?: return
+        }
+        // Світло вже є, а розетки досі вимкнені нами (наприклад, застосунок перезапускали) — вмикаємо по черзі
+        if (cutByApp && grid == Grid.OK && cutUntil == 0L) {
+            Shared.log("Світло є, розетки ще вимкнені — вмикаю по черзі")
+            restoreAll(restoreWaitMin)
+        }
+
+        val t = tuya ?: return
         if (!autoCut) return
         val o = Schedule.next(now) ?: return
         if (now >= o[0] - 5 * 60_000L && now < o[1] && preCutFor != o[0]) {
@@ -579,12 +588,6 @@ class BridgeService : Service() {
             Shared.log("За графіком відключення о ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(o[0]))} — вимикаю розетки наперед")
             alert("Відключення за графіком скоро — вимикаю важких споживачів")
             for (d in Devices.list(this).filter { it.cut }) cutWithRetry(t, d, 0)
-        }
-    }
-        // Світло вже є, а розетки досі вимкнені нами (наприклад, застосунок перезапускали) — вмикаємо по черзі
-        if (cutByApp && grid == Grid.OK && cutUntil == 0L) {
-            Shared.log("Світло є, розетки ще вимкнені — вмикаю по черзі")
-            restoreAll(restoreWaitMin)
         }
     }
 
