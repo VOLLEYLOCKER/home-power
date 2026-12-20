@@ -77,6 +77,7 @@ class BridgeService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        TuyaLocal.ctx = applicationContext
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("main", "GridGuard", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel("alert", "Світло", NotificationManager.IMPORTANCE_HIGH))

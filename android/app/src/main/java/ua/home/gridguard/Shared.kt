@@ -22,6 +22,8 @@ object Shared {
     @Volatile var loadAvg: Double = 0.0    // згладжене навантаження, Вт
     @Volatile var remote: Remote? = null
     @Volatile var remoteErr: String = ""
+    /** Остання потужність кожної розетки, Вт (локальне опитування). */
+    val watts = java.util.concurrent.ConcurrentHashMap<String, Double>()
 
     /** Заряд з напруги (NMC 6S: 20,6 В — порожньо, 24,2 В — повно). Це оцінка, а не точний вимір. */
     fun socFromV(v: Double): Double {

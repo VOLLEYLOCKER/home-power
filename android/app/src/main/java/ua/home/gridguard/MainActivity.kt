@@ -145,6 +145,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        TuyaLocal.ctx = applicationContext
         prefs = getSharedPreferences("cfg", Context.MODE_PRIVATE)
         db = Db.get(this)
         viewMode = prefs.getString("mode", "hub") == "view"
@@ -359,7 +360,8 @@ class MainActivity : Activity() {
             val st = sockState[d.id]
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
             val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            names.addView(tv(d.name, 15f)); names.addView(tv(when (st) { true -> "увімкнено"; false -> "вимкнено"; null -> "стан невідомий" }, 12f, if (st == true) GRN else SEC))
+            names.addView(tv(d.name, 15f)); val w = Shared.watts[d.id]
+            names.addView(tv(when (st) { true -> "увімкнено"; false -> "вимкнено"; null -> "стан невідомий" } + (if (w != null && st == true) " · ${w.toInt()} Вт" else ""), 12f, if (st == true) GRN else SEC))
             row.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
             val sw = Switch(this).apply {
                 isChecked = st == true
@@ -476,15 +478,9 @@ class MainActivity : Activity() {
         Shared.log("Перевіряю Tuya…")
         thread {
             val r = t.check()
-            // знайти осушувач за назвою
-            val m = Regex("(?i)осуш|dehum|flexidry|evoair|humid")
-            try {
-                val l = t.listDevices()
-                val d = l.firstOrNull { m.containsMatchIn(it.second) }
-                if (d != null) { prefs.edit().putString("dehum", d.first).apply(); Shared.log("Осушувач знайдено: ${d.second}") }
-                else Shared.log("Осушувач за назвою не знайдено серед ${l.size} пристроїв")
-            } catch (_: Exception) {}
             for (x in r.split("\n")) Shared.log(x)
+            Shared.log("Шукаю розетки в Wi-Fi…")
+            for (x in TuyaLocal.discover(true).split("\n")) Shared.log(x)
             h.post { render(false) }
         }
     }

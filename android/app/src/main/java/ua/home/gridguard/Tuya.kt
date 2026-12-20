@@ -60,8 +60,13 @@ class Tuya(private val clientId: String, private val secret: String) {
         tokenUntil = System.currentTimeMillis() + (res.optLong("expire_time", 7200) - 300) * 1000
     }
 
-    /** null, якщо розетка прийняла команду; інакше текст помилки. */
+    /** null, якщо розетка прийняла команду; інакше текст помилки. Спершу по Wi-Fi, потім через хмару. */
     fun setSwitch(device: String, on: Boolean): String? {
+        if (TuyaLocal.setSwitch(device, on)) return null
+        return setSwitchCloud(device, on)
+    }
+
+    private fun setSwitchCloud(device: String, on: Boolean): String? {
         var last = "невідомо"
         for (attempt in 0..1) {
             ensureToken()
@@ -81,6 +86,7 @@ class Tuya(private val clientId: String, private val secret: String) {
 
     /** true/false — стан розетки; null — не вдалося дізнатись. */
     fun getSwitch(device: String): Boolean? {
+        if (TuyaLocal.hasKey(device)) return TuyaLocal.status(device) // з локальним ключем хмару не смикаємо
         try {
             ensureToken()
             val r = call("GET", "/v1.0/devices/$device/status", null, true)
@@ -105,7 +111,11 @@ class Tuya(private val clientId: String, private val secret: String) {
         val r = call("GET", "/v1.0/iot-01/associated-users/devices?size=100", null, true)
         if (!r.optBoolean("success")) throw IllegalStateException("${r.optInt("code", 0)} ${r.optString("msg", r.toString())}")
         val a = r.getJSONObject("result").optJSONArray("devices") ?: return emptyList()
-        return (0 until a.length()).map { val o = a.getJSONObject(it); Triple(o.optString("id"), o.optString("name"), o.optBoolean("online")) }
+        return (0 until a.length()).map {
+            val o = a.getJSONObject(it)
+            TuyaLocal.saveKey(o.optString("id"), o.optString("local_key"))
+            Triple(o.optString("id"), o.optString("name"), o.optBoolean("online"))
+        }
     }
 
     /** Текст-діагноз для кнопки «Перевірити Tuya». */
