@@ -181,13 +181,14 @@ class MainActivity : Activity() {
         super.onResume()
         h.removeCallbacksAndMessages(null)
         Schedule.refresh()
-        h.post(object : Runnable { override fun run() { render(false); h.postDelayed(this, 2000) } })
+        h.post(object : Runnable { override fun run() { if (tabKey() != "Налаштування") render(false); h.postDelayed(this, 2000) } })
     }
 
     override fun onPause() { h.removeCallbacksAndMessages(null); super.onPause() }
 
     private fun render(force: Boolean) {
         val key = tabKey()
+        if (key == "Налаштування" && !force && currentFocus is EditText) return
         if (viewMode) pollViewer()
         val sv = screen
         val keep = if (!force && sv != null) sv.scrollY else 0
