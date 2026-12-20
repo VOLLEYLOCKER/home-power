@@ -60,19 +60,22 @@ class Tuya(private val clientId: String, private val secret: String) {
         tokenUntil = System.currentTimeMillis() + (res.optLong("expire_time", 7200) - 300) * 1000
     }
 
-    /** true, якщо розетка прийняла команду. */
-    fun setSwitch(device: String, on: Boolean): Boolean {
+    /** null, якщо розетка прийняла команду; інакше текст помилки. */
+    fun setSwitch(device: String, on: Boolean): String? {
+        var last = "невідомо"
         for (attempt in 0..1) {
             ensureToken()
+            var retry = false
             for (code in listOf("switch_1", "switch")) {
                 val body = """{"commands":[{"code":"$code","value":$on}]}"""
                 val r = call("POST", "/v1.0/devices/$device/commands", body, true)
-                if (r.optBoolean("success")) return true
+                if (r.optBoolean("success")) return null
+                last = code + ": " + r.optInt("code", 0) + " " + r.optString("msg", r.toString())
                 val err = r.optInt("code", 0)
-                if (err == 1010 || err == 1011) { token = null; break }
+                if (err == 1010 || err == 1011) { token = null; retry = true; break }
             }
-            if (token != null) return false
+            if (!retry) return last
         }
-        return false
+        return last
     }
 }

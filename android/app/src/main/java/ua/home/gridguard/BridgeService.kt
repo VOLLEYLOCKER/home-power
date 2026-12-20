@@ -252,7 +252,7 @@ class BridgeService : Service() {
         setStatus("Мережа ${"%.1f".format(gridV)} V — $gname\nРежим: ${names[workState] ?: workState}\nАкумулятор ${"%.1f".format(batt)} V, інвертор ${"%.1f".format(inv)} V")
 
         // Захист від сміття: якщо акумулятор «0 В», дані не вважаємо справжніми.
-        if (batt < 20.0) return
+        if (batt < 8.0) return
 
         if (gridV < 150.0) { lowCnt++; highCnt = 0 }
         else if (gridV >= 180.0) { highCnt++; lowCnt = 0 }
@@ -274,8 +274,8 @@ class BridgeService : Service() {
         cutByApp = true
         for (d in devices) {
             thread {
-                val ok = try { t.setSwitch(d.id, false) } catch (e: Exception) { Shared.log("Tuya ${d.name}: ${e.message}"); false }
-                Shared.log("Вимкнено ${d.name}: " + if (ok) "ок" else "ПОМИЛКА")
+                val err = try { t.setSwitch(d.id, false) } catch (e: Exception) { "виняток " + e.message }
+                Shared.log("Вимкнено ${d.name}: " + (err ?: "ок"))
             }
         }
     }
@@ -289,8 +289,8 @@ class BridgeService : Service() {
             val m = d.restoreMin ?: continue
             val r = Runnable {
                 thread {
-                    val ok = try { t.setSwitch(d.id, true) } catch (e: Exception) { Shared.log("Tuya ${d.name}: ${e.message}"); false }
-                    Shared.log("Увімкнено ${d.name}: " + if (ok) "ок" else "ПОМИЛКА")
+                    val err = try { t.setSwitch(d.id, true) } catch (e: Exception) { "виняток " + e.message }
+                    Shared.log("Увімкнено ${d.name}: " + (err ?: "ок"))
                 }
             }
             restoreJobs.add(r)
