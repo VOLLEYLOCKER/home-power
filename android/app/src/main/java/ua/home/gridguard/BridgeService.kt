@@ -482,6 +482,7 @@ class BridgeService : Service() {
     /** Команда від іншого телефону: тільки по Wi-Fi, хмару Tuya не чіпаємо. */
     private fun runCmd(id: String, on: Boolean): String {
         if (id == "refresh") return "ok"
+        if (id == "upd") { thread { Updater.check(applicationContext, true) }; return "Станція перевіряє оновлення" }
         if (id == "seq") { Devices.planRestore(this, 0); return "ok" }
         val ids = if (id == "all") Devices.list(this).filter { it.cut }.map { it.id } else listOf(id)
         var bad = 0

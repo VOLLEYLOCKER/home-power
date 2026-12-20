@@ -536,6 +536,7 @@ class MainActivity : Activity() {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, topicE.text.toString().trim()) }, "Код станції"))
             }
         }
+        if (viewMode) btn("Оновити станцію (команда станції перевірити оновлення)") { sendCmd("upd", true) }
         btn("Перевірити оновлення") { thread { Updater.check(applicationContext, true); h.post { render(true) } } }
         if (!Updater.canInstall(this)) btn("Дозволити автооновлення") {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
