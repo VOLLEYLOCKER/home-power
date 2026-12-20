@@ -90,6 +90,7 @@ class BridgeService : Service() {
     private var loadLevel = 0
     private var lvlAt = 0L
     private var lastUpd = 0L
+    private var lastRawLog = 0L
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -299,6 +300,17 @@ class BridgeService : Service() {
             gridA = regs[0] / 10.0; loadA = regs[1] / 10.0
             pLoad = if (regs[4] > 20000) 0 else regs[4]
             loadPct = if (regs[5] > 200) 0 else regs[5]
+            // Від мережі інвертор часто не рахує потужність навантаження (0 Вт) — тоді беремо струм навантаження × напругу.
+            var est = false
+            if (pLoad == 0 && loadA >= 0.3) {
+                val l = Shared.live
+                val u = if (l != null) (if (l.inv > 150) l.inv else l.grid) else 220.0
+                pLoad = (loadA * u).toInt(); est = true
+            }
+            if (System.currentTimeMillis() - lastRawLog > 20_000) {
+                lastRawLog = System.currentTimeMillis()
+                Shared.log("Регістри: мережа ${regs[0] / 10.0} А, навантаження ${regs[1] / 10.0} А, інв ${regs[2]} Вт, мережа ${regs[3]} Вт, навант ${regs[4]} Вт, ${regs[5]}%" + (if (est) " → оцінка ${pLoad} Вт" else ""))
+            }
         }
     }
 
