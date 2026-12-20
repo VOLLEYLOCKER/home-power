@@ -1,6 +1,8 @@
 package ua.home.gridguard
 
 import android.content.Context
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.Socket
@@ -77,6 +79,44 @@ object TuyaLocal {
         return false
     }
 
+
+    /** Слухаємо оголошення пристроїв (UDP 6666/6667): там є id, IP і версія протоколу. id -> (ip, версія) */
+    private fun listenBroadcasts(ms: Long): Map<String, Pair<String, Int>> {
+        val res = ConcurrentHashMap<String, Pair<String, Int>>()
+        var lock: android.net.wifi.WifiManager.MulticastLock? = null
+        try {
+            val wm = ctx?.applicationContext?.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+            lock = wm?.createMulticastLock("gg"); lock?.setReferenceCounted(false); lock?.acquire()
+        } catch (_: Exception) {}
+        val end = System.currentTimeMillis() + ms
+        val ths = ArrayList<Thread>()
+        for (port in intArrayOf(6667, 6666)) {
+            val t = Thread {
+                try {
+                    DatagramSocket(null).use { ds ->
+                        ds.reuseAddress = true; ds.broadcast = true
+                        ds.bind(InetSocketAddress(port)); ds.soTimeout = 500
+                        val buf = ByteArray(2048)
+                        while (System.currentTimeMillis() < end) {
+                            try {
+                                val pk = DatagramPacket(buf, buf.size); ds.receive(pk)
+                                val js = TuyaLan.decryptBroadcast(buf, pk.length) ?: continue
+                                val id = Regex("\"gwId\"\\s*:\\s*\"([^\"]+)\"").find(js)?.groupValues?.get(1) ?: continue
+                                val ip = Regex("\"ip\"\\s*:\\s*\"([^\"]+)\"").find(js)?.groupValues?.get(1) ?: pk.address.hostAddress ?: continue
+                                val v = Regex("\"version\"\\s*:\\s*\"([0-9.]+)\"").find(js)?.groupValues?.get(1)?.replace(".", "")?.toIntOrNull() ?: 0
+                                res[id] = ip to v
+                            } catch (_: java.net.SocketTimeoutException) {}
+                        }
+                    }
+                } catch (_: Exception) {}
+            }
+            t.start(); ths.add(t)
+        }
+        ths.forEach { it.join() }
+        try { lock?.release() } catch (_: Exception) {}
+        return res
+    }
+
     private fun localPrefix(): String? {
         try {
             val ifs = NetworkInterface.getNetworkInterfaces().toList().sortedBy { if (it.name.startsWith("wlan")) 0 else 1 }
@@ -100,6 +140,15 @@ object TuyaLocal {
             val prefix = localPrefix() ?: return "немає Wi-Fi мережі"
             val ids = Devices.list(ctx!!).map { it.id }.filter { hasKey(it) && loadCache(it) == null }
             if (ids.isEmpty()) return "усі розетки вже знайдені"
+            // 1) оголошення пристроїв по UDP: точно знаємо id, IP та версію
+            val names = Devices.list(ctx!!).associate { it.id to it.name }
+            val heard = listenBroadcasts(9000)
+            val lines = ArrayList<String>()
+            for (id in ids) heard[id]?.let { (ip, v) ->
+                if (v in intArrayOf(33, 34, 35)) { remember(id, ip, v); lines.add("${names[id]} → $ip (v${v / 10.0}, UDP)") }
+            }
+            val ids2 = ids.filter { loadCache(it) == null }
+            if (ids2.isEmpty()) return "Wi-Fi: знайдено ${ids.size} з ${ids.size}\n" + lines.joinToString("\n")
             val open = java.util.Collections.synchronizedList(ArrayList<String>())
             val pool = Executors.newFixedThreadPool(48)
             for (n in 1..254) pool.execute {
@@ -107,25 +156,27 @@ object TuyaLocal {
                 try { Socket().use { it.connect(InetSocketAddress(ip, TuyaLan.PORT), 500); open.add(ip) } } catch (_: Exception) {}
             }
             pool.shutdown(); pool.awaitTermination(20, TimeUnit.SECONDS)
-            val left = java.util.Collections.synchronizedList(ids.toMutableList())
-            val found = java.util.Collections.synchronizedList(ArrayList<String>())
+            val left = java.util.Collections.synchronizedList(ids2.toMutableList())
+            val found = java.util.Collections.synchronizedList(ArrayList<String>(lines))
+            val diag = java.util.Collections.synchronizedList(ArrayList<String>())
             val pool2 = Executors.newFixedThreadPool(8)
             for (ip in open) pool2.execute {
                 for (id in ArrayList(left)) {
                     if (!left.contains(id)) continue
-                    for (v in intArrayOf(34, 35, 33)) {
+                    for (v in intArrayOf(35, 34, 33)) {
                         try {
                             TuyaLan(ip, id, key(id), v, 1000).use { l -> l.query() }
                             remember(id, ip, v); left.remove(id)
                             found.add("${Devices.list(ctx!!).firstOrNull { it.id == id }?.name ?: id} → $ip (v${v / 10.0})")
                             break
-                        } catch (_: Exception) {}
+                        } catch (e: Exception) { if (diag.size < 12) diag.add("$ip ${names[id]} v${v / 10.0}: ${e.javaClass.simpleName}") }
+                        Thread.sleep(300)
                     }
                     if (!left.contains(id)) break
                 }
             }
             pool2.shutdown(); pool2.awaitTermination(40, TimeUnit.SECONDS)
-            return "Wi-Fi: знайдено ${found.size} з ${ids.size}, хостів з портом: ${open.size}" + (if (found.isEmpty()) "" else "\n" + found.joinToString("\n"))
+            return "Wi-Fi: знайдено ${found.size} з ${ids.size}, хостів з портом: ${open.size}" + (if (found.isEmpty()) "" else "\n" + found.joinToString("\n")) + (if (left.isEmpty()) "" else "\nНе знайдено: " + left.joinToString { names[it] ?: it } + "\n" + diag.joinToString("\n"))
         }
     }
 }

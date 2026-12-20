@@ -319,5 +319,45 @@ public final class TuyaLan implements Closeable {
         return c.doFinal(data);
     }
 
+
+    // ---------------- широкомовні пакети пристроїв (UDP 6666/6667) ----------------
+
+    /** Розшифровує UDP-оголошення пристрою; повертає JSON або null. */
+    public static String decryptBroadcast(byte[] d, int n) {
+        try {
+            byte[] udpKey = java.security.MessageDigest.getInstance("MD5").digest("yGAdlopoPVldABfn".getBytes(StandardCharsets.UTF_8));
+            ByteBuffer b = ByteBuffer.wrap(d, 0, n);
+            int prefix = b.getInt();
+            if (prefix == 0x000055AA) {
+                b.getInt(); b.getInt(); int len = b.getInt();
+                if (len < 12 || 16 + len > n) return null;
+                int off = 16, end = 16 + len - 8;
+                if (end - off >= 4 && d[off] == 0 && d[off + 1] == 0 && d[off + 2] == 0 && d[off + 3] == 0) off += 4;
+                byte[] mid = new byte[end - off];
+                System.arraycopy(d, off, mid, 0, mid.length);
+                if (mid.length > 0 && mid[0] == '{') return new String(mid, StandardCharsets.UTF_8);
+                if (mid.length % 16 != 0) return null;
+                return new String(ecb(false, udpKey, mid), StandardCharsets.UTF_8);
+            } else if (prefix == 0x00006699) {
+                b.getShort(); b.getInt(); b.getInt(); int len = b.getInt();
+                if (18 + len + 4 > n || len < 28) return null;
+                byte[] aad = new byte[14];
+                System.arraycopy(d, 4, aad, 0, 14);
+                byte[] iv = new byte[12];
+                System.arraycopy(d, 18, iv, 0, 12);
+                byte[] ct = new byte[len - 12];
+                System.arraycopy(d, 30, ct, 0, ct.length);
+                byte[] pl = gcm(false, udpKey, iv, aad, ct);
+                int st = 0;
+                while (st < pl.length && pl[st] != '{') st++;
+                int en = pl.length;
+                while (en > st && pl[en - 1] != '}') en--;
+                if (en <= st) return null;
+                return new String(pl, st, en - st, StandardCharsets.UTF_8);
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
     static byte[] cat(byte[] a, byte[] b) { byte[] r = new byte[a.length + b.length]; System.arraycopy(a, 0, r, 0, a.length); System.arraycopy(b, 0, r, a.length, b.length); return r; }
 }
