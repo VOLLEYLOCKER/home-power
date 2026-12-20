@@ -153,6 +153,12 @@ class MainActivity : Activity() {
         super.onCreate(b)
         TuyaLocal.ctx = applicationContext
         prefs = getSharedPreferences("cfg", Context.MODE_PRIVATE)
+        val oldH = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { th, e ->
+            try { prefs.edit().putString("crash", e.toString() + " @ " + e.stackTrace.take(6).joinToString(" | ")).commit() } catch (_: Exception) {}
+            oldH?.uncaughtException(th, e)
+        }
+        prefs.getString("crash", null)?.let { Shared.log("ЗБІЙ ПОПЕРЕДНЬОГО ЗАПУСКУ: $it"); prefs.edit().remove("crash").apply() }
         db = Db.get(this)
         viewMode = prefs.getString("mode", "hub") == "view"
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
@@ -371,7 +377,7 @@ class MainActivity : Activity() {
         val devs = Devices.list(this)
         if (System.currentTimeMillis() - sockAt > 20000) {
             sockAt = System.currentTimeMillis()
-            for (d in devs) thread { val s = t.getSwitch(d.id); h.post { sockState[d.id] = s; if (tabKey() == "Розетки") render(false) } }
+            for (d in devs) thread { val s = try { t.getSwitch(d.id) } catch (e: Throwable) { Shared.log("Розетка ${d.name}: " + e); null }; h.post { sockState[d.id] = s; if (tabKey() == "Розетки") render(false) } }
         }
         for (d in devs) {
             val st = sockState[d.id]
@@ -385,7 +391,7 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     val want = isChecked
                     thread {
-                        val err = t.setSwitch(d.id, want)
+                        val err = try { t.setSwitch(d.id, want) } catch (e: Throwable) { "виняток " + e }
                         h.post {
                             if (err != null) { Toast.makeText(this@MainActivity, "Помилка: $err", Toast.LENGTH_LONG).show(); Shared.log("Розетка ${d.name}: $err") }
                             else sockState[d.id] = want
@@ -400,7 +406,7 @@ class MainActivity : Activity() {
         val bc = card()
         bc.addView(Button(this).apply {
             text = "Вимкнути все важке"; setOnClickListener {
-                for (d in devs.filter { it.cut }) thread { val e = t.setSwitch(d.id, false); h.post { if (e == null) sockState[d.id] = false; render(false) } }
+                for (d in devs.filter { it.cut }) thread { val e = try { t.setSwitch(d.id, false) } catch (x: Throwable) { "виняток " + x }; h.post { if (e == null) sockState[d.id] = false; render(false) } }
             }
         })
         col.addView(bc)
