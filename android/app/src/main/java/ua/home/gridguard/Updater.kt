@@ -20,6 +20,10 @@ object Updater {
     private const val ACTION = "ua.home.gridguard.INSTALL_RESULT"
     @Volatile private var busy = false
     @Volatile var info: String = ""
+    @Volatile var stage: String = ""
+    @Volatile var pct: Int = -1
+
+    fun version(ctx: Context): Long = myVersion(ctx)
 
     private fun myVersion(ctx: Context): Long {
         val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
@@ -38,26 +42,32 @@ object Updater {
     fun check(ctx: Context, manual: Boolean) {
         if (busy) return
         busy = true
+        stage = "Станція перевіряє оновлення"; pct = -1
         try {
             val c = get(API)
-            if (c.responseCode !in 200..299) { info = "GitHub: код ${c.responseCode}"; return }
+            if (c.responseCode !in 200..299) { info = "GitHub: код ${c.responseCode}"; stage = "Помилка: " + info; return }
             val j = JSONObject(c.inputStream.bufferedReader().readText())
             val remote = j.optString("name").removePrefix("v").trim().toLongOrNull() ?: run { info = "Немає номера версії"; return }
             val mine = myVersion(ctx)
-            if (remote <= mine) { info = "Встановлена остання версія ($mine)"; return }
+            if (remote <= mine) { info = "Встановлена остання версія ($mine)"; stage = "Остання версія"; return }
             val assets = j.optJSONArray("assets")
             if (assets == null || assets.length() == 0) { info = "У релізі немає файлу"; return }
             if (!canInstall(ctx)) { info = "Є нова версія $remote, але не дозволено встановлення"; notifyText(ctx, "Є нова версія GridGuard. Відкрийте Налаштування і дозвольте оновлення"); return }
-            info = "Завантажую версію $remote…"
+            info = "Завантажую версію $remote…"; stage = "Станція завантажує v$remote"; pct = 0
             val f = File(ctx.cacheDir, "update.apk")
             val d = get(assets.getJSONObject(0).getString("browser_download_url"))
             d.connectTimeout = 15000; d.readTimeout = 60000
-            d.inputStream.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+            val total = d.contentLengthLong
+            d.inputStream.use { i -> f.outputStream().use { o ->
+                val buf = ByteArray(32768); var done = 0L
+                while (true) { val n = i.read(buf); if (n < 0) break; o.write(buf, 0, n); done += n; if (total > 0) pct = (done * 100 / total).toInt().coerceIn(0, 99) }
+            } }
             if (f.length() < 100_000) { info = "Файл оновлення пошкоджено"; return }
             Shared.log("Оновлення: файл завантажено (${f.length() / 1024} КБ), передаю системі")
+            stage = "Станція встановлює v$remote"; pct = -1
             install(ctx, f)
             info = "Чекаю відповіді системи про версію $remote…"
-        } catch (e: Exception) { info = "Оновлення: " + e.message }
+        } catch (e: Exception) { info = "Оновлення: " + e.message; stage = "Помилка: " + e.message; pct = -1 }
         finally { busy = false }
     }
 
@@ -76,13 +86,13 @@ object Updater {
                         @Suppress("DEPRECATION") val act = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                         if (act != null) {
                             act.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            info = "Підтвердіть встановлення у вікні системи"
+                            info = "Підтвердіть встановлення у вікні системи"; stage = "Потрібне підтвердження на станції (система просить)"
                             try { c.startActivity(act) } catch (_: Exception) {}
                             val pend = PendingIntent.getActivity(c, 1, act, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                             notifyText(c, "Натисніть, щоб встановити оновлення GridGuard", pend)
                         }
                     } else if (st != PackageInstaller.STATUS_SUCCESS) {
-                        info = "Не вдалось встановити (код $st): " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                        info = "Не вдалось встановити (код $st): " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE); stage = "Помилка: " + info
                         Shared.log(info)
                         try { c.applicationContext.unregisterReceiver(this) } catch (_: Exception) {}
                     }

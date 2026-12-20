@@ -537,7 +537,7 @@ class MainActivity : Activity() {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, topicE.text.toString().trim()) }, "Код станції"))
             }
         }
-        if (viewMode) btn("Оновити станцію (команда станції перевірити оновлення)") { sendCmd("upd", true) }
+        if (viewMode) btn("Оновити станцію") { updateStationDialog() }
         if (viewMode) btn("Показати лог станції") {
             thread {
                 val j = hubGet("/log", 6000)
@@ -627,6 +627,49 @@ class MainActivity : Activity() {
             } catch (_: Exception) {}
         }
         return null
+    }
+
+    private fun updateStationDialog() {
+        val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(48, 32, 48, 16)
+        val tvS = TextView(this); tvS.textSize = 15f; tvS.text = "З'єднуюсь зі станцією…"
+        val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); pb.isIndeterminate = true; pb.max = 100
+        val tvV = TextView(this); tvV.textSize = 12f; tvV.setPadding(0, 16, 0, 0)
+        col.addView(tvS); col.addView(pb); col.addView(tvV)
+        val dlg = AlertDialog.Builder(this).setTitle("Оновлення станції").setView(col).setPositiveButton("Закрити", null).create()
+        var alive = true
+        dlg.setOnDismissListener { alive = false }
+        dlg.show()
+        fun ui(text: String, pct: Int, v: String = "", done: Boolean = false) = h.post {
+            tvS.text = text; tvV.text = v
+            if (pct < 0) pb.isIndeterminate = true else { pb.isIndeterminate = false; pb.progress = pct }
+            if (done) { pb.isIndeterminate = false; pb.progress = 100 }
+        }
+        thread {
+            val first = hubGet("/s", 4000)
+            if (first == null || !first.has("ver")) { ui("Станція не відповідає напряму (потрібна версія станції 25+ і Wi-Fi/Tailscale)", 0); return@thread }
+            val v0 = first.optLong("ver")
+            hubGet("/c?id=upd&on=1", 8000)
+            val t0 = System.currentTimeMillis()
+            var seenWork = false; var misses = 0
+            while (alive && System.currentTimeMillis() - t0 < 5 * 60_000L) {
+                Thread.sleep(1500)
+                val j = hubGet("/s", 2500)
+                if (j == null) {
+                    misses++
+                    if (misses >= 2) ui("Станція перезапускається…", -1, "було v$v0")
+                    continue
+                }
+                misses = 0
+                val v = j.optLong("ver", v0)
+                val st = j.optString("us", ""); val up = j.optInt("up", -1)
+                if (v > v0) { ui("✅ Станцію оновлено до v$v", 100, "було v$v0, тепер v$v", true); return@thread }
+                if (st == "Остання версія") { ui("Станція вже має останню версію v$v", 100, "оновлення не потрібне", true); return@thread }
+                if (st.startsWith("Помилка")) { ui(st, 0, "v$v"); return@thread }
+                if (st.isNotEmpty()) seenWork = true
+                ui(if (st.isEmpty()) "Чекаю відповіді станції…" else st, up, "зараз v$v" + (if (up >= 0) " · $up%" else ""))
+            }
+            if (alive) ui("Не дочекався завершення. Подивись «Показати лог станції»", 0)
+        }
     }
 
     private fun sendCmd(id: String, on: Boolean) {

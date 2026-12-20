@@ -56,11 +56,9 @@ object TuyaLocal {
                     val m = l.query()
                     lastDps[id] = m.toString()
                     val p19 = m["19"]?.toDoubleOrNull()
+                    val v23 = m["23"]?.toDoubleOrNull(); val p22 = m["22"]?.toDoubleOrNull()
                     if (p19 != null) Shared.watts[id] = p19 / 10.0
-                    else {
-                        val ma = m["18"]?.toDoubleOrNull(); val dv = m["20"]?.toDoubleOrNull()
-                        if (ma != null && dv != null) Shared.watts[id] = ma / 1000.0 * dv / 10.0
-                    }
+                    else if (p22 != null && v23 != null && v23 in 1500.0..2800.0) Shared.watts[id] = p22 / 10.0
                     errs.remove(id)
                     m
                 }

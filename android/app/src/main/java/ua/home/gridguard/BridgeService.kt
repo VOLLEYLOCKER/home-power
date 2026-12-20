@@ -411,6 +411,7 @@ class BridgeService : Service() {
         o.put("left", Shared.leftMinutes(Shared.soc, Shared.loadAvg, capWh))
         o.put("ok", Shared.gridOk != false); o.put("o", Shared.outageStart); o.put("lp", live.loadPct)
         o.put("socks", buildSocks()); o.put("cw", Shared.chargeW); o.put("ip", localIp()); o.put("tip", tsIp())
+        o.put("ver", Updater.version(this)); o.put("us", Updater.stage); o.put("up", Updater.pct)
         return o
     }
 
