@@ -31,11 +31,11 @@
    "tries": 0,
    "last_try": null,
    "cd_kind": "on",
-   "cd_at": "2026-12-20T17:26:35.357113+02:00",
+   "cd_at": "2026-12-20T19:43:14.851474+02:00",
    "prev_on": false,
    "last_cmd": false,
-   "last_cmd_at": "2026-12-20T17:26:35.357113+02:00",
-   "confirmed": true
+   "last_cmd_at": "2026-12-20T19:43:14.851474+02:00",
+   "confirmed": false
   },
   "bf8298e71c215b7391sbr3": {
    "relay_done": true,
@@ -47,11 +47,11 @@
    "tries": 0,
    "last_try": null,
    "cd_kind": "on",
-   "cd_at": "2026-12-20T17:26:35.357113+02:00",
+   "cd_at": "2026-12-20T19:43:14.851474+02:00",
    "prev_on": false,
    "last_cmd": false,
-   "last_cmd_at": "2026-12-20T17:26:35.357113+02:00",
-   "confirmed": true
+   "last_cmd_at": "2026-12-20T19:43:14.851474+02:00",
+   "confirmed": false
   },
   "bf88f44fd2f19e1539nbjh": {
    "cut_id": "2026-12-20T17:25:00+02:00",
@@ -78,21 +78,21 @@
  },
  "grid": {
   "volt": {
-   "bf9f8c99ac8efc251eii9s": 220.3,
-   "bf17f801d08495a5644cds": 217.2,
+   "bf9f8c99ac8efc251eii9s": 224.8,
+   "bf17f801d08495a5644cds": 218.0,
    "bf8298e71c215b7391sbr3": 219.6,
    "bf88f44fd2f19e1539nbjh": 218.8,
    "bf704dab6411e7005ehksz": 205.3,
    "bfcf8d029ddb643a940bax": 217.3
   },
   "on_since": null,
-  "no_grid_since": "2026-12-19T22:41:53.826179+02:00",
+  "no_grid_since": "2026-12-20T17:31:40.803954+02:00",
   "no_grid": false,
   "last_ev_on": "2026-12-20T17:26:35.357113+02:00",
-  "st_cnt": 1,
+  "st_cnt": 2,
   "station_since": "2026-12-20T17:31:40.803954+02:00"
  },
- "last_log": "2026-12-20T17:42:55.185659+02:00",
+ "last_log": "2026-12-20T19:43:14.851474+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-20T14:56:36.687172+02:00",
  "vcut": null,
@@ -108,5 +108,5 @@
  "diag3": true,
  "diag4": true,
  "quota_notified": false,
- "last_full": "2026-12-20T17:42:55.185659+02:00"
+ "last_full": "2026-12-20T19:43:14.851474+02:00"
 }
