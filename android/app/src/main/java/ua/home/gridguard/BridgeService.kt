@@ -298,6 +298,8 @@ class BridgeService : Service() {
         if (curStart == 25201) onSample(regs[0], regs[4] / 10.0, regs[5] / 10.0, regs[6] / 10.0)
         else {
             gridA = regs[0] / 10.0; loadA = regs[1] / 10.0
+            val pinv = regs[2].toShort().toInt()
+            Shared.chargeW = if (pinv < 0) -pinv else 0
             pLoad = if (regs[4] > 20000) 0 else regs[4]
             loadPct = if (regs[5] > 200) 0 else regs[5]
             // Від мережі інвертор часто не рахує потужність навантаження (0 Вт) — тоді беремо струм навантаження × напругу.
@@ -309,7 +311,7 @@ class BridgeService : Service() {
             }
             if (System.currentTimeMillis() - lastRawLog > 20_000) {
                 lastRawLog = System.currentTimeMillis()
-                Shared.log("Регістри: мережа ${regs[0] / 10.0} А, навантаження ${regs[1] / 10.0} А, інв ${regs[2]} Вт, мережа ${regs[3]} Вт, навант ${regs[4]} Вт, ${regs[5]}%" + (if (est) " → оцінка ${pLoad} Вт" else ""))
+                Shared.log("Регістри: мережа ${regs[0] / 10.0} А, навантаження ${regs[1] / 10.0} А, інв ${regs[2].toShort()} Вт, мережа ${regs[3].toShort()} Вт, навант ${regs[4]} Вт, ${regs[5]}%" + (if (est) " → оцінка ${pLoad} Вт" else ""))
             }
         }
     }
@@ -401,7 +403,7 @@ class BridgeService : Service() {
         o.put("soc", Math.round(Shared.soc * 10) / 10.0); o.put("p", live.pLoad)
         o.put("left", Shared.leftMinutes(Shared.soc, Shared.loadAvg, capWh))
         o.put("ok", Shared.gridOk != false); o.put("o", Shared.outageStart); o.put("lp", live.loadPct)
-        o.put("socks", buildSocks()); o.put("ip", localIp()); o.put("tip", tsIp())
+        o.put("socks", buildSocks()); o.put("cw", Shared.chargeW); o.put("ip", localIp()); o.put("tip", tsIp())
         return o
     }
 
@@ -436,8 +438,9 @@ class BridgeService : Service() {
                     val on = m?.get("1") ?: m?.get("switch_1")
                     if (on == null) { sNext[d.id] = System.currentTimeMillis() + 60_000; sOn.remove(d.id) } else sOn[d.id] = (on == "true")
                 }
+                Shared.socks = Devices.list(this).map { Shared.Sock(it.id, it.name, sOn[it.id], if (sOn[it.id] == true) Shared.watts[it.id] else null, it.cut) }
                 Shared.socksAt = System.currentTimeMillis()
-            } catch (e: Exception) { Shared.log("опит розеток: " + e.message) }
+            } catch (e: Exception) { Shared.log("опит розеток: " + e + " @ " + e.stackTrace.take(2).joinToString(" ")) }
             sBusy.set(false)
         }
     }

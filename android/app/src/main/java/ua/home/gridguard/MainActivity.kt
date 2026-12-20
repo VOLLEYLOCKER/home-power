@@ -258,7 +258,10 @@ class MainActivity : Activity() {
         bc.addView(tv("≈ " + dur(v.left * 60L), 26f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
         col.addView(bc)
 
-        col.addView(grid2(tile("Споживання дому", "${v.p} W", "${v.lp}% від 3200 W"), tile("Акумулятор", "${fx(v.batt)} V", "заряд ${v.soc.toInt()}%")))
+        val sockSum = Shared.socks.sumOf { it.w ?: 0.0 }.toInt()
+        val homeTile = if (v.ok && v.p == 0) tile("Споживання дому", "≥ $sockSum W", "по розетках; від мережі станція не міряє")
+            else tile("Споживання дому", "${v.p} W", "${v.lp}% від 3200 W")
+        col.addView(grid2(homeTile, tile("Акумулятор", "${fx(v.batt)} V", "заряд ${v.soc.toInt()}%" + (if (v.ok && Shared.chargeW > 50) " · зарядка ${Shared.chargeW} W" else ""))))
         col.addView(View(this), LinearLayout.LayoutParams(-1, dp(10)))
 
         val who = card("Хто зараз живить дім", "підсвічено")
@@ -595,6 +598,7 @@ class MainActivity : Activity() {
             }
             Shared.socks = l; Shared.socksAt = System.currentTimeMillis()
         }
+        if (last.has("cw")) Shared.chargeW = last.optInt("cw")
         Shared.remoteErr = ""
     }
 

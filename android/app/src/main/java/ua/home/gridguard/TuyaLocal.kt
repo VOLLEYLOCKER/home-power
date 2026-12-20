@@ -26,7 +26,7 @@ object TuyaLocal {
     private fun loadCache(id: String): Pair<String, Int>? {
         conn[id]?.let { return it }
         val ip = p()?.getString("ip_$id", "") ?: ""
-        val v = p()?.getInt("ver_$id", 0) ?: 0
+        val v = (p()?.all?.get("ver_$id") as? Number)?.toInt() ?: 0
         if (ip.isNotBlank() && v > 0) { val r = ip to v; conn[id] = r; return r }
         return null
     }
