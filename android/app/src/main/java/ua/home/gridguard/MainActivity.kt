@@ -409,6 +409,12 @@ class MainActivity : Activity() {
                 for (d in devs.filter { it.cut }) thread { val e = try { t.setSwitch(d.id, false) } catch (x: Throwable) { "виняток " + x }; h.post { if (e == null) sockState[d.id] = false; render(false) } }
             }
         })
+        bc.addView(Button(this).apply {
+            text = "Увімкнути важке по черзі (кожні 5 хв)"; setOnClickListener {
+                Devices.planRestore(this@MainActivity, 0)
+                Toast.makeText(this@MainActivity, "Увімкну по одній: зараз, +5, +10, +15 хв", Toast.LENGTH_LONG).show()
+            }
+        })
         col.addView(bc)
     }
 
@@ -547,6 +553,7 @@ class MainActivity : Activity() {
         col.addView(c)
         val bc = card()
         bc.addView(Button(this).apply { text = "Вимкнути все важке"; setOnClickListener { sendCmd("all", false) } })
+        bc.addView(Button(this).apply { text = "Увімкнути важке по черзі (кожні 5 хв)"; setOnClickListener { sendCmd("seq", true) } })
         if (!lanOk()) bc.addView(tv("Поза домом команда йде через інтернет — виконується за 5–15 секунд.", 12f, SEC))
         col.addView(bc)
     }

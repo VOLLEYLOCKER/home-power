@@ -448,6 +448,7 @@ class BridgeService : Service() {
     /** Команда від іншого телефону: тільки по Wi-Fi, хмару Tuya не чіпаємо. */
     private fun runCmd(id: String, on: Boolean): String {
         if (id == "refresh") return "ok"
+        if (id == "seq") { Devices.planRestore(this, 0); return "ok" }
         val ids = if (id == "all") Devices.list(this).filter { it.cut }.map { it.id } else listOf(id)
         var bad = 0
         for (x in ids) {
@@ -520,8 +521,7 @@ class BridgeService : Service() {
         val tp = topic
         thread { Net.publish("$tp-alerts", "Світло зникло. Заряд ≈ ${Shared.soc.toInt()}%", "GridGuard", "high") }
         publish()
-        for (r in restoreJobs) h.removeCallbacks(r)
-        restoreJobs.clear()
+        getSharedPreferences("cfg", MODE_PRIVATE).edit().remove("rplan").apply()
         alert("Світло зникло")
         val t = tuya
         if (!autoCut) { Shared.log("Автовимкнення вимкнено в налаштуваннях"); return }
@@ -559,50 +559,74 @@ class BridgeService : Service() {
 
     /** Графік ДТЕК: за 5 хв до відключення вимикаємо наперед; якщо світло так і не зникло — вмикаємо після кінця вікна. */
     private fun scheduleCheck(now: Long) {
+        runPlan(now)
         if (now - lastUpd > 6 * 3600_000L) { lastUpd = now; thread { Updater.check(applicationContext, false) } }
         if (now - lastSched < 10_000) return
         lastSched = now
         Schedule.refresh()
-        val t = tuya ?: return
+        if (cutByApp && grid == Grid.OK && cutUntil > 0 && now >= cutUntil + restoreWaitMin * 60_000L) {
+            Shared.log("Вікно відключення за графіком минуло — вмикаю розетки")
+            restoreAll(0)
+            val t = tuya ?: return
         if (!autoCut) return
         val o = Schedule.next(now) ?: return
         if (now >= o[0] - 5 * 60_000L && now < o[1] && preCutFor != o[0]) {
             preCutFor = o[0]
             cutUntil = o[1]
             cutByApp = true
-            for (r in restoreJobs) h.removeCallbacks(r)
-            restoreJobs.clear()
+            getSharedPreferences("cfg", MODE_PRIVATE).edit().remove("rplan").apply()
             saveCutState()
             Shared.log("За графіком відключення о ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(o[0]))} — вимикаю розетки наперед")
             alert("Відключення за графіком скоро — вимикаю важких споживачів")
             for (d in Devices.list(this).filter { it.cut }) cutWithRetry(t, d, 0)
         }
-        if (cutByApp && grid != Grid.LOST && cutUntil > 0 && now >= cutUntil + restoreWaitMin * 60_000L && restoreJobs.isEmpty()) {
-            Shared.log("Вікно відключення за графіком минуло — вмикаю розетки")
-            restoreAll(0)
+    }
+        // Світло вже є, а розетки досі вимкнені нами (наприклад, застосунок перезапускали) — вмикаємо по черзі
+        if (cutByApp && grid == Grid.OK && cutUntil == 0L) {
+            Shared.log("Світло є, розетки ще вимкнені — вмикаю по черзі")
+            restoreAll(restoreWaitMin)
         }
     }
 
     private fun restoreAll(baseMin: Int) {
-        val t = tuya ?: return
         if (!cutByApp) return
         val on: Set<String> = synchronized(wasOn) { HashSet(wasOn) }
-        for (d in Devices.list(this).filter { it.cut }) {
-            val m = d.restoreMin ?: continue
-            if (!on.contains(d.id)) continue
-            val r = Runnable {
-                thread {
-                    val err = try { t.setSwitch(d.id, true) } catch (e: Exception) { "виняток " + e.message }
-                    Shared.log("Увімкнено ${d.name}: " + (err ?: "ок"))
-                }
-            }
-            restoreJobs.add(r)
-            h.postDelayed(r, (baseMin + m) * 60_000L)
-        }
+        Devices.planRestore(this, baseMin, on)
         cutByApp = false
         cutUntil = 0
         synchronized(wasOn) { cutOk.clear(); wasOn.clear() }
         saveCutState()
+        Shared.log("План увімкнення розеток складено (по одній кожні 5 хв)")
+    }
+
+    /** Виконує те, що вже настав час увімкнути. Працює і після перезапуску застосунку. */
+    private fun runPlan(now: Long) {
+        val p = getSharedPreferences("cfg", MODE_PRIVATE)
+        val set = HashSet(p.getStringSet("rplan", emptySet()) ?: emptySet())
+        if (set.isEmpty()) return
+        val t = tuya
+        var changed = false
+        for (e in ArrayList(set)) {
+            val parts = e.split("|")
+            if (parts.size < 3) { set.remove(e); changed = true; continue }
+            val due = parts[1].toLongOrNull() ?: 0L
+            if (due > now) continue
+            if (grid == Grid.LOST) continue   // світла знову нема — не вмикаємо
+            set.remove(e); changed = true
+            val id = parts[0]; val n = parts[2].toIntOrNull() ?: 0
+            val name = Devices.list(this).firstOrNull { it.id == id }?.name ?: id
+            thread {
+                val err = try { if (t != null) t.setSwitch(id, true) else if (TuyaLocal.setSwitch(id, true)) null else "немає зв'язку" } catch (x: Exception) { "виняток " + x.message }
+                Shared.log("Увімкнено $name: " + (err ?: "ок"))
+                if (err != null && n < 6) {
+                    val q = getSharedPreferences("cfg", MODE_PRIVATE)
+                    val s2 = HashSet(q.getStringSet("rplan", emptySet()) ?: emptySet())
+                    s2.add(id + "|" + (System.currentTimeMillis() + 120_000L) + "|" + (n + 1))
+                    q.edit().putStringSet("rplan", s2).apply()
+                }
+            }
+        }
+        if (changed) p.edit().putStringSet("rplan", set).apply()
     }
 
     private fun onRestored() {

@@ -17,4 +17,18 @@ object Devices {
         l.add(Dev("bf88f44fd2f19e1539nbjh", "Кондиціонер", true, null))
         return l
     }
+
+    /** План увімкнення розеток: «id|час|спроби». Лежить у налаштуваннях, тому не губиться при перезапуску застосунку. */
+    fun planRestore(ctx: Context, baseMin: Int, only: Set<String>? = null) {
+        val p = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE)
+        val set = HashSet(p.getStringSet("rplan", emptySet()) ?: emptySet())
+        val now = System.currentTimeMillis()
+        for (d in list(ctx).filter { it.cut }) {
+            val m = d.restoreMin ?: continue
+            if (only != null && d.id !in only) continue
+            set.removeAll { it.startsWith(d.id + "|") }
+            set.add(d.id + "|" + (now + (baseMin + m) * 60_000L) + "|0")
+        }
+        p.edit().putStringSet("rplan", set).apply()
+    }
 }
