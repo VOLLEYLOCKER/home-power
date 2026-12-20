@@ -345,10 +345,17 @@ class BridgeService : Service() {
         if (!autoCut) { Shared.log("Автовимкнення вимкнено в налаштуваннях"); return }
         if (t == null) { Shared.log("Немає ключів Tuya — розетки не вимикаю"); return }
         cutByApp = true
-        for (d in Devices.list(this).filter { it.cut }) {
-            thread {
-                val err = try { t.setSwitch(d.id, false) } catch (e: Exception) { "виняток " + e.message }
-                Shared.log("Вимкнено ${d.name}: " + (err ?: "ок"))
+        for (d in Devices.list(this).filter { it.cut }) cutWithRetry(t, d, 0)
+    }
+
+    /** Вимикає розетку; якщо не вдалось (offline) — повторює через 1, 3 і 8 хв, поки світла немає. */
+    private fun cutWithRetry(t: Tuya, d: Devices.Dev, attempt: Int) {
+        thread {
+            val err = try { t.setSwitch(d.id, false) } catch (e: Exception) { "виняток " + e.message }
+            Shared.log("Вимкнено ${d.name}: " + (err ?: "ок"))
+            val delays = longArrayOf(60_000, 180_000, 480_000)
+            if (err != null && attempt < delays.size) {
+                h.postDelayed({ if (Shared.gridOk == false && cutByApp) cutWithRetry(t, d, attempt + 1) }, delays[attempt])
             }
         }
     }
