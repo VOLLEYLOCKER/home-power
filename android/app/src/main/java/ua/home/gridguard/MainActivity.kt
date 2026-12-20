@@ -35,6 +35,8 @@ class MainActivity : Activity() {
     private lateinit var body: FrameLayout
     private lateinit var tabsRow: LinearLayout
     private var tab = 0
+    private var lastTouch = 0L
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { lastTouch = System.currentTimeMillis(); return super.dispatchTouchEvent(ev) }
     private var screen: ScrollView? = null
     private var viewMode = false
 
@@ -181,7 +183,9 @@ class MainActivity : Activity() {
         super.onResume()
         h.removeCallbacksAndMessages(null)
         Schedule.refresh()
-        h.post(object : Runnable { override fun run() { if (tabKey() != "Налаштування") render(false); h.postDelayed(this, 2000) } })
+        h.post(object : Runnable { override fun run() {
+            if (tabKey() == "Головна" && System.currentTimeMillis() - lastTouch > 6000) render(false)
+            h.postDelayed(this, 5000) } })
     }
 
     override fun onPause() { h.removeCallbacksAndMessages(null); super.onPause() }
