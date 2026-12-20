@@ -191,12 +191,21 @@ class MainActivity : Activity() {
 
     private fun select(i: Int) { tab = i; buildTabs(); render(true) }
 
+    private var askedInstall = false
+
     private fun tabKey(): String { val n = tabNames(); return n[tab.coerceIn(0, n.size - 1)] }
 
     override fun onResume() {
         super.onResume()
         h.removeCallbacksAndMessages(null)
         Schedule.refresh()
+        if (!Updater.canInstall(this) && !askedInstall) {
+            askedInstall = true
+            AlertDialog.Builder(this).setTitle("Дозвіл на оновлення")
+                .setMessage("Щоб застосунок оновлювався сам, без підтверджень, один раз дозвольте йому встановлювати оновлення: увімкніть перемикач на наступному екрані.")
+                .setPositiveButton("Дозволити") { _, _ -> startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
+                .setNegativeButton("Пізніше", null).show()
+        }
         if (System.currentTimeMillis() - updAt > 3600_000L) { updAt = System.currentTimeMillis(); thread { Updater.check(applicationContext, false) } }
         h.post(object : Runnable { override fun run() {
             if ((tabKey() == "Головна" || tabKey() == "Розетки") && System.currentTimeMillis() - lastTouch > 6000) render(false)
