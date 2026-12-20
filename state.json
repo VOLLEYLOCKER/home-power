@@ -81,18 +81,18 @@
    "bf9f8c99ac8efc251eii9s": 207.0,
    "bf17f801d08495a5644cds": 202.3,
    "bf8298e71c215b7391sbr3": 208.8,
-   "bf88f44fd2f19e1539nbjh": 207.4,
+   "bf88f44fd2f19e1539nbjh": 203.4,
    "bf704dab6411e7005ehksz": 205.3,
-   "bfcf8d029ddb643a940bax": 206.9
+   "bfcf8d029ddb643a940bax": 203.6
   },
   "on_since": "2026-12-20T13:11:31.697314+02:00",
   "no_grid_since": "2026-12-19T22:41:53.826179+02:00",
   "no_grid": false,
-  "last_ev_on": "2026-12-20T15:01:25.519237+02:00",
+  "last_ev_on": "2026-12-20T15:06:35.687089+02:00",
   "st_cnt": 0,
   "station_since": null
  },
- "last_log": "2026-12-20T15:01:25.519237+02:00",
+ "last_log": "2026-12-20T15:06:35.687089+02:00",
  "ntfy_hello": true,
  "last_restore": "2026-12-20T14:56:36.687172+02:00",
  "vcut": null,
@@ -108,5 +108,5 @@
  "diag3": true,
  "diag4": true,
  "quota_notified": false,
- "last_full": "2026-12-20T15:01:25.519237+02:00"
+ "last_full": "2026-12-20T15:06:35.687089+02:00"
 }
