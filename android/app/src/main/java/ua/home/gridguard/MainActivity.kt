@@ -20,6 +20,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import android.app.AlertDialog
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -537,6 +538,17 @@ class MainActivity : Activity() {
             }
         }
         if (viewMode) btn("Оновити станцію (команда станції перевірити оновлення)") { sendCmd("upd", true) }
+        if (viewMode) btn("Показати лог станції") {
+            thread {
+                val j = hubGet("/log", 6000)
+                h.post {
+                    val tv = TextView(this); tv.textSize = 11f; tv.setPadding(24, 16, 24, 16); tv.setTextIsSelectable(true)
+                    tv.text = j?.optString("log") ?: "Станція не відповідає напряму (потрібна версія станції 25+ і Wi-Fi/Tailscale)"
+                    val sv = ScrollView(this); sv.addView(tv)
+                    AlertDialog.Builder(this).setTitle("Лог станції").setView(sv).setPositiveButton("Закрити", null).show()
+                }
+            }
+        }
         btn("Перевірити оновлення") { thread { Updater.check(applicationContext, true); h.post { render(true) } } }
         if (!Updater.canInstall(this)) btn("Дозволити автооновлення") {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))

@@ -38,7 +38,7 @@ class HubServer(private val topic: String, private val state: () -> JSONObject, 
                 if (ps["k"] != topic) { code = 403; out = JSONObject().put("err", "bad key") }
                 else {
                     val route = path.substringBefore('?')
-                    if (route == "/live" || route == "/hist") out = extra(route, ps) ?: JSONObject().put("err", "bad request")
+                    if (route == "/live" || route == "/hist" || route == "/log") out = extra(route, ps) ?: JSONObject().put("err", "bad request")
                     else {
                         var r: String? = null
                         if (route == "/c") r = cmd(ps["id"] ?: "", ps["on"] == "1")

@@ -482,7 +482,8 @@ class BridgeService : Service() {
     }
 
     private fun extraRoute(route: String, ps: Map<String, String>): JSONObject? = try {
-        if (route == "/live") PowerData.toJson(PowerData.live(this, (ps["n"]?.toIntOrNull() ?: 200).coerceIn(10, 1200)))
+        if (route == "/log") JSONObject().put("log", Shared.logText())
+        else if (route == "/live") PowerData.toJson(PowerData.live(this, (ps["n"]?.toIntOrNull() ?: 200).coerceIn(10, 1200)))
         else PowerData.toJson(PowerData.hist(this, ps["f"]!!.toLong(), ps["t"]!!.toLong(), (ps["s"]!!.toLong()).coerceAtLeast(60)))
     } catch (_: Exception) { null }
 
