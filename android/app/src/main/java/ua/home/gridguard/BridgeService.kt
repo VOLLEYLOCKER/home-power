@@ -128,6 +128,7 @@ class BridgeService : Service() {
         cutByApp = p.getBoolean("cutbyapp", false); cutUntil = p.getLong("cutuntil", 0); preCutFor = p.getLong("precutfor", 0)
         synchronized(wasOn) { wasOn.clear(); wasOn.addAll(p.getStringSet("wason", emptySet()) ?: emptySet()) }
         db = Db.get(this)
+        try { db.dedupe() } catch (_: Exception) {}
         capWh = p.getString("cap", "2800")!!.toDoubleOrNull() ?: 2800.0
         topic = p.getString("topic", "") ?: ""
         if (topic.isBlank()) {
@@ -575,7 +576,7 @@ class BridgeService : Service() {
         Shared.log("СВІТЛО ЗНИКЛО")
         Shared.gridOk = false
         Shared.outageStart = System.currentTimeMillis() / 1000
-        try { db.outageStart(Shared.outageStart) } catch (_: Exception) {}
+        try { Shared.outageStart = db.beginOutage(Shared.outageStart) } catch (_: Exception) {}
         val tp = topic
         thread { Net.publish("$tp-alerts", "Світло зникло. Заряд ≈ ${Shared.soc.toInt()}%", "GridGuard", "high") }
         publish()

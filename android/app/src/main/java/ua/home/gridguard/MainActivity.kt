@@ -40,7 +40,20 @@ class MainActivity : Activity() {
     private lateinit var tabsRow: LinearLayout
     private var tab = 0
     private var lastTouch = 0L
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { lastTouch = System.currentTimeMillis(); return super.dispatchTouchEvent(ev) }
+    private var tx = 0f; private var ty = 0f
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        lastTouch = System.currentTimeMillis()
+        if (ev.action == android.view.MotionEvent.ACTION_DOWN) { tx = ev.rawX; ty = ev.rawY }
+        else if (ev.action == android.view.MotionEvent.ACTION_UP) {
+            val dx = ev.rawX - tx; val dy = ev.rawY - ty
+            if (Math.abs(dx) > dp(90) && Math.abs(dx) > 2 * Math.abs(dy)) {
+                val n = tabNames().size
+                val ni = if (dx < 0) tab + 1 else tab - 1
+                if (ni in 0 until n) { select(ni) }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
     private var screen: ScrollView? = null
     private var viewMode = false
 
@@ -754,6 +767,7 @@ class MainActivity : Activity() {
                         }
                         val ev = j.optJSONArray("ev")
                         if (ev != null) for (i in 0 until ev.length()) { val e = ev.getJSONArray(i); db.upsertEvent(e.getLong(0), e.getLong(1)) }
+                        try { db.dedupe() } catch (_: Exception) {}
                         last = j
                     }
                     if (last != null) { if (!done) parseRemote(last) }

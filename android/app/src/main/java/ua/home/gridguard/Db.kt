@@ -74,6 +74,40 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "gg.db", null
         upsertEvent(ts, 0)
     }
 
+    /** Початок відключення: якщо вже є відкрите (або щойно закрите <2 хв тому) — продовжуємо його, а не створюємо нове. */
+    @Synchronized
+    fun beginOutage(ts: Long): Long {
+        val d = writableDatabase
+        d.rawQuery("SELECT s FROM ev WHERE e=0 ORDER BY s LIMIT 1", null).use { c -> if (c.moveToFirst()) return c.getLong(0) }
+        d.rawQuery("SELECT s,e FROM ev ORDER BY s DESC LIMIT 1", null).use { c ->
+            if (c.moveToFirst() && c.getLong(1) > 0 && ts - c.getLong(1) < 120) { val s0 = c.getLong(0); d.execSQL("UPDATE ev SET e=0 WHERE s=?", arrayOf<Any>(s0)); return s0 }
+        }
+        upsertEvent(ts, 0)
+        return ts
+    }
+
+    /** Зливає дублі: відключення, що перетинаються або розділені менше ніж 2 хв, стають одним. */
+    @Synchronized
+    fun dedupe() {
+        val d = writableDatabase
+        val list = ArrayList<LongArray>()
+        d.rawQuery("SELECT s,e FROM ev ORDER BY s", null).use { c -> while (c.moveToNext()) list.add(longArrayOf(c.getLong(0), c.getLong(1))) }
+        val out = ArrayList<LongArray>()
+        for (x in list) {
+            val cur = out.lastOrNull()
+            if (cur != null && (cur[1] == 0L || x[0] <= cur[1] + 120)) {
+                cur[1] = if (cur[1] == 0L || x[1] == 0L) 0L else maxOf(cur[1], x[1])
+            } else out.add(longArrayOf(x[0], x[1]))
+        }
+        if (out.size == list.size) return
+        d.beginTransaction()
+        try {
+            d.execSQL("DELETE FROM ev")
+            for (x in out) d.execSQL("INSERT INTO ev(s,e) VALUES(?,?)", arrayOf<Any>(x[0], x[1]))
+            d.setTransactionSuccessful()
+        } finally { d.endTransaction() }
+    }
+
     @Synchronized
     fun outageEnd(ts: Long) {
         writableDatabase.execSQL("UPDATE ev SET e=? WHERE e=0", arrayOf<Any>(ts))
