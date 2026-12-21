@@ -316,6 +316,11 @@ class BridgeService : Service() {
                 val u = if (l != null) (if (l.inv > 150) l.inv else l.grid) else 220.0
                 pLoad = (loadA * u).toInt(); est = true
             }
+            // У байпасі інвертор не рахує дім зовсім: оцінка = (струм мережі × напруга) − потужність зарядки батареї.
+            if (pLoad == 0 && Shared.gridOk != false) {
+                val gv = Shared.live?.grid ?: 0.0
+                if (gridA >= 0.3 && gv > 150) { pLoad = (gridA * gv - Shared.chargeW).toInt().coerceAtLeast(0); est = true }
+            }
             if (System.currentTimeMillis() - lastRawLog > 20_000) {
                 lastRawLog = System.currentTimeMillis()
                 Shared.log("Регістри: мережа ${regs[0] / 10.0} А, навантаження ${regs[1] / 10.0} А, інв ${regs[2].toShort()} Вт, мережа ${regs[3].toShort()} Вт, навант ${regs[4]} Вт, ${regs[5]}%" + (if (est) " → оцінка ${pLoad} Вт" else ""))
