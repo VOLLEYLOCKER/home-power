@@ -275,8 +275,10 @@ class MainActivity : Activity() {
         col.addView(bc)
 
         val sockSum = Shared.socks.sumOf { it.w ?: 0.0 }.toInt()
-        val homeTile = if (v.ok && v.p == 0) tile("Споживання дому", "≥ $sockSum W", "по розетках; інвертор не віддає дані")
-            else tile("Споживання дому", (if (v.ok) "≈ " else "") + "${v.p} W", if (v.ok) "оцінка: струм мережі мінус зарядка (≥ $sockSum W по розетках)" else "${v.lp}% від 3200 W")
+        val homeW = maxOf(v.p, sockSum)
+        val chg = if (v.ok) Shared.chargeW else 0
+        val homeTile = if (v.ok) tile("Від мережі зараз", "≈ ${homeW + chg} W", "станція (зарядка) $chg W + дім ≈ $homeW W")
+            else tile("Споживання дому", "${v.p} W", "${v.lp}% від 3200 W")
         col.addView(grid2(homeTile, tile("Акумулятор", "${fx(v.batt)} V", "заряд ${v.soc.toInt()}%" + (if (v.ok && Shared.chargeW > 50) " · зарядка ${Shared.chargeW} W" else ""))))
         col.addView(View(this), LinearLayout.LayoutParams(-1, dp(10)))
 
