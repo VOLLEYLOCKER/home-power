@@ -98,6 +98,10 @@ class BridgeService : Service() {
     private var lastUpd = 0L
     private var lastRawLog = 0L
     private var lastEnf = 0L
+    private var lastArm = 0L
+    private val cdOn = HashSet<String>()           // розетки, де ми поставили таймер
+    private val failSince = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val failAlerted = HashSet<String>()
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -341,8 +345,12 @@ class BridgeService : Service() {
 
         val nowMs = System.currentTimeMillis()
         Shared.live = Shared.Live(nowMs / 1000, workState, batt, inv, gridV, pLoad, loadPct, loadA, gridA)
-        val raw = Shared.socFromV(batt)
-        Shared.soc = if (Shared.soc < 0) raw else Shared.soc * 0.98 + raw * 0.02
+        var raw = Shared.socFromV(batt)
+        // Зарядка закінчилась (світло є, струм зарядки майже нуль, напруга вже висока) — акумулятор повний, навіть якщо інвертор «добиває» лише до ~24,0 В.
+        val full = grid == Grid.OK && batt >= 23.9 && Math.abs(Shared.chargeW) <= 80
+        if (full) raw = 100.0
+        val a = if (full) 0.2 else 0.06
+        Shared.soc = if (Shared.soc < 0) raw else Shared.soc * (1 - a) + raw * a
         Shared.loadAvg = if (Shared.loadAvg <= 0) pLoad.toDouble() else Shared.loadAvg * 0.95 + pLoad * 0.05
         aggregate(nowMs, gridV, batt)
         checkLoad()
@@ -453,9 +461,17 @@ class BridgeService : Service() {
                     val on = m?.get("1") ?: m?.get("switch_1")
                     if (on == null) {
                         sNext[d.id] = System.currentTimeMillis() + 30_000; sOn.remove(d.id)
+                        val fs = failSince.getOrPut(d.id) { System.currentTimeMillis() }
+                        if (System.currentTimeMillis() - fs > 5 * 60_000L && failAlerted.add(d.id)) {
+                            alert("Немає зв'язку з розеткою: ${d.name}")
+                            val tp = topic
+                            thread { Net.publish("$tp-alerts", "Немає зв'язку з розеткою: ${d.name}. Працює за таймером у розетці.", "GridGuard", "high") }
+                        }
                         if (System.currentTimeMillis() - (dbgAt[d.id] ?: 0L) > 120_000) { dbgAt[d.id] = System.currentTimeMillis(); Shared.log("Розетка ${d.name}: немає відповіді (${TuyaLocal.errs[d.id] ?: "немає IP"})") }
                     } else {
                         sOn[d.id] = (on == "true")
+                        failSince.remove(d.id)
+                        if (failAlerted.remove(d.id)) { val tp = topic; thread { Net.publish("$tp-alerts", "Зв'язок з розеткою ${d.name} відновлено", "GridGuard", "default") } }
                         if ((dbgAt["d" + d.id] ?: 0L) == 0L) { dbgAt["d" + d.id] = 1L; Shared.log("DPS ${d.name}: ${TuyaLocal.lastDps[d.id]}") }
                     }
                 } catch (e: Exception) { Shared.log("опит ${d.name}: " + e) }
@@ -600,6 +616,7 @@ class BridgeService : Service() {
             synchronized(wasOn) { if (cutOk.contains(d.id)) return@thread }
             val before: Boolean? = if (attempt == 0 && TuyaLocal.hasKey(d.id)) try { t.getSwitch(d.id) } catch (_: Exception) { null } else null
             if (before == false) {
+                if (synchronized(cdOn) { cdOn.contains(d.id) }) { synchronized(wasOn) { wasOn.add(d.id) }; saveCutState(); Shared.log("${d.name}: вимкнулась сама за таймером розетки") }
                 synchronized(wasOn) { cutOk.add(d.id) }
                 Shared.log("${d.name}: вже вимкнена")
                 return@thread
@@ -620,6 +637,7 @@ class BridgeService : Service() {
     private fun scheduleCheck(now: Long) {
         runPlan(now)
         enforce(now)
+        armOffline(now)
         if (now - lastUpd > 6 * 3600_000L) { lastUpd = now; thread { Updater.check(applicationContext, false) } }
         if (now - lastSched < 10_000) return
         lastSched = now
@@ -648,6 +666,38 @@ class BridgeService : Service() {
             Shared.log("За графіком відключення о ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(o[0]))} — вимикаю розетки наперед")
             alert("Відключення за графіком скоро — вимикаю важких споживачів")
             for (d in Devices.list(this).filter { it.cut }) cutWithRetry(t, d, 0)
+        }
+    }
+
+    /** Страховка без Wi-Fi: таймер у розетці. Увімкнена — сама вимкнеться за 5 хв до відключення; вимкнена нами — сама ввімкнеться після відключення (якщо застосунок живий, він щоразу відсуває таймер). */
+    private fun armOffline(now: Long) {
+        if (!autoCut || now - lastArm < 5 * 60_000L) return
+        lastArm = now
+        val o = Schedule.next(now) ?: return
+        val devs = Devices.list(this).filter { it.cut }
+        thread {
+            for (d in devs) {
+                if (!TuyaLocal.hasKey(d.id)) continue
+                val on = sOn[d.id]
+                var sec = 0L
+                if (on == true && grid == Grid.OK && o[0] - 5 * 60_000L > now) {
+                    sec = (o[0] - 5 * 60_000L - now) / 1000
+                } else if (on == false && cutByApp && d.restoreMin != null && synchronized(wasOn) { wasOn.contains(d.id) }) {
+                    var at = (if (cutUntil > 0) cutUntil else o[1]) + (restoreWaitMin + d.restoreMin) * 60_000L
+                    at = maxOf(at, now + (if (grid == Grid.LOST) 25 else 10) * 60_000L)
+                    sec = (at - now) / 1000
+                }
+                val armed = synchronized(cdOn) { cdOn.contains(d.id) }
+                if (sec in 60..86400) {
+                    val ok = TuyaLocal.setCountdown(d.id, sec.toInt())
+                    if (ok) synchronized(cdOn) { cdOn.add(d.id) }
+                    Shared.log("Таймер у розетці ${d.name}: ${sec / 60} хв → " + (if (ok) "ок, у розетці ${TuyaLocal.dps(d.id)?.get("9")}" else "не вдалось"))
+                } else if (armed) {
+                    val ok = TuyaLocal.setCountdown(d.id, 0)
+                    if (ok) synchronized(cdOn) { cdOn.remove(d.id) }
+                    Shared.log("Таймер у розетці ${d.name} скасовано: " + (if (ok) "ок" else "не вдалось"))
+                }
+            }
         }
     }
 

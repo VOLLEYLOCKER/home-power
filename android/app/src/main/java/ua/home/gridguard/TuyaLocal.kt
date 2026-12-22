@@ -87,6 +87,13 @@ object TuyaLocal {
     }
 
 
+    /** Таймер у самій розетці (параметр 9, секунди): спрацює навіть без Wi-Fi. 0 — скасувати. */
+    fun setCountdown(id: String, sec: Int): Boolean {
+        if (!hasKey(id)) return false
+        val c = loadCache(id) ?: return false
+        return try { TuyaLan(c.first, id, key(id), c.second, 1500).use { l -> l.setInt("9", sec) } } catch (_: Exception) { false }
+    }
+
     /** Слухаємо оголошення пристроїв (UDP 6666/6667): там є id, IP і версія протоколу. id -> (ip, версія) */
     private fun listenBroadcasts(ms: Long): Map<String, Pair<String, Int>> {
         val res = ConcurrentHashMap<String, Pair<String, Int>>()

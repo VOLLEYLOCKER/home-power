@@ -88,6 +88,22 @@ public final class TuyaLan implements Closeable {
         return false;
     }
 
+    /** Ставить числовий параметр (наприклад, 9 — таймер у секундах). */
+    public boolean setInt(String dp, int val) throws Exception {
+        long t = System.currentTimeMillis() / 1000;
+        String json; int cmd;
+        if (version >= 34) { cmd = 0x0d; json = "{\"protocol\":5,\"t\":" + t + ",\"data\":{\"dps\":{\"" + dp + "\":" + val + "}}}"; }
+        else { cmd = 0x07; json = "{\"devId\":\"" + devId + "\",\"uid\":\"" + devId + "\",\"t\":\"" + t + "\",\"dps\":{\"" + dp + "\":" + val + "}}"; }
+        send(cmd, json.getBytes(StandardCharsets.UTF_8));
+        long end = System.currentTimeMillis() + 3500;
+        while (System.currentTimeMillis() < end) {
+            Frame f = recv();
+            if (f.cmd == 0x07 || f.cmd == 0x0d) { if (f.retcode == 0) return true; else throw new IOException("retcode " + f.retcode); }
+            if (f.cmd == 0x08 && f.text != null && f.text.contains("\"" + dp + "\":" + val)) return true;
+        }
+        return false;
+    }
+
     static Map<String, String> parseDps(String json) {
         Map<String, String> m = new HashMap<>();
         int i = json.indexOf("\"dps\"");
