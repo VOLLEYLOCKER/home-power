@@ -509,6 +509,28 @@ class BridgeService : Service() {
 
     private var wfAt = 0L; private var wfLast = ""; private var wfLogAt = 0L
     /** Раз на хвилину: на якому діапазоні станція, який сигнал, чи видно роутер, скільки розеток на зв'язку. */
+    private var routerProbed = false
+    /** Одноразово: дивимось, що за роутер (сторінка входу), і пишемо в журнал — лише читання, нічого не змінюємо. */
+    private fun probeRouter(gw: String) {
+        for (u in listOf("http://$gw/", "https://$gw/")) {
+            try {
+                val c = java.net.URL(u).openConnection() as java.net.HttpURLConnection
+                if (c is javax.net.ssl.HttpsURLConnection) { c.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+                    val tm = object : javax.net.ssl.X509TrustManager { override fun checkClientTrusted(a: Array<java.security.cert.X509Certificate>?, s: String?) {} ; override fun checkServerTrusted(a: Array<java.security.cert.X509Certificate>?, s: String?) {} ; override fun getAcceptedIssuers() = arrayOf<java.security.cert.X509Certificate>() }
+                    val sc = javax.net.ssl.SSLContext.getInstance("TLS"); sc.init(null, arrayOf(tm), null); c.sslSocketFactory = sc.socketFactory }
+                c.connectTimeout = 3000; c.readTimeout = 3000; c.instanceFollowRedirects = true
+                val code = c.responseCode
+                val txt = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText().take(6000) } ?: ""
+                val title = Regex("<title>(.*?)</title>", RegexOption.IGNORE_CASE).find(txt)?.groupValues?.get(1) ?: ""
+                val model = Regex("(Archer\\s?[A-Z]?\\d+\\w*|TL-[A-Z]+\\d+\\w*|Deco\\s?\\w+|[A-Z]{2,4}-?\\d{3,5}\\w*)").findAll(txt).map { it.value }.distinct().take(6).joinToString(", ")
+                val server = c.getHeaderField("Server") ?: ""
+                Shared.log("Роутер $u: код $code, title «$title», server «$server», схоже на модель: $model")
+                Shared.log("Роутер початок сторінки: " + txt.replace(Regex("\\s+"), " ").take(300))
+                return
+            } catch (e: Exception) { Shared.log("Роутер $u: $e") }
+        }
+    }
+
     private fun wifiCheck(now: Long) {
         if (now - wfAt < 60_000) return
         wfAt = now
@@ -528,6 +550,7 @@ class BridgeService : Service() {
                 val up = devs.count { sOn[it.id] != null }
                 val txt = "Wi-Fi станції: $band, канал $ch, $rssi дБм, роутер ${if (gwOk) "відповідає" else "НЕ відповідає"}, розеток на зв'язку $up з ${devs.size}"
                 Shared.wifiInfo = txt; Shared.routerGw = gw
+                if (gw.isNotEmpty() && gwOk && !routerProbed) { routerProbed = true; probeRouter(gw) }
                 val key = "$band$gwOk$up"
                 if (key != wfLast || System.currentTimeMillis() - wfLogAt > 600_000L) { wfLast = key; wfLogAt = System.currentTimeMillis(); Shared.log(txt) }
             } catch (e: Exception) { Shared.log("перевірка Wi-Fi: $e") }
