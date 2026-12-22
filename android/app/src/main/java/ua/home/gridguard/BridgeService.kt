@@ -731,11 +731,13 @@ class BridgeService : Service() {
         cmdStarted = true; cmdRun = true
         thread {
             val seen = ArrayList<String>()
+            var backoff = 5000L
             while (cmdRun) {
                 try {
                     val c = URL("https://ntfy.sh/$topic-cmd/json?since=30s").openConnection() as HttpURLConnection
                     c.connectTimeout = 10000; c.readTimeout = 120000
                     c.inputStream.bufferedReader().use { r ->
+                        backoff = 5000L
                         while (cmdRun) {
                             val l = r.readLine() ?: break
                             if (l.isBlank()) continue
@@ -751,8 +753,8 @@ class BridgeService : Service() {
                             publish()
                         }
                     }
-                } catch (_: Exception) {}
-                if (cmdRun) try { Thread.sleep(5000) } catch (_: Exception) {}
+                } catch (_: Exception) { backoff = (backoff * 2).coerceAtMost(600_000L) } // 429/збій: не довбемо ntfy, чекаємо довше (до 10 хв)
+                if (cmdRun) try { Thread.sleep(backoff) } catch (_: Exception) {}
             }
         }
     }

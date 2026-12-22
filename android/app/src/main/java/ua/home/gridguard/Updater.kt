@@ -40,8 +40,11 @@ object Updater {
         return c
     }
 
+    @Volatile private var lastTry = 0L
     fun check(ctx: Context, manual: Boolean) {
         if (busy) return
+        if (System.currentTimeMillis() - lastTry < (if (manual) 60_000L else 20 * 60_000L)) return // не спамимо спробами встановлення
+        lastTry = System.currentTimeMillis()
         busy = true
         stage = "Сервер перевіряє оновлення"; pct = -1
         try {
