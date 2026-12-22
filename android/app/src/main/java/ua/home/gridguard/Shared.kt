@@ -54,11 +54,17 @@ object Shared {
     val amps = java.util.concurrent.ConcurrentHashMap<String, Double>()
     val kwhs = java.util.concurrent.ConcurrentHashMap<String, Double>()
 
-    /** Заряд з напруги (NMC 6S: 20,6 В — порожньо, 24,2 В — повно). Це оцінка, а не точний вимір. */
+    /** Корисна ємність батарей до відключення інвертора (20,6 В), Вт·год з боку батареї. Виміряно з відключень 21–22.12.2026 + оцінка для верхньої частини. */
+    fun capOf(s: String?): Double { val v = s?.trim()?.toDoubleOrNull() ?: return 5300.0; return if (v == 2800.0) 5300.0 else v }
+
+    /**
+     * Заряд з напруги: частка корисної енергії (20,6 В = 0%, 24,0 В = 100%).
+     * До 22,2 В — по ВИМІРЯНИХ відключеннях (1,24 кВт·год між 20,6 і 22,0 В), вище — оцінка за формою кривої NMC.
+     */
     fun socFromV(v: Double): Double {
         val t = arrayOf(
-            20.6 to 0.0, 21.4 to 5.0, 22.0 to 12.0, 22.6 to 22.0, 23.0 to 32.0, 23.3 to 45.0,
-            23.6 to 60.0, 23.9 to 75.0, 24.1 to 90.0, 24.2 to 100.0
+            20.6 to 0.0, 20.7 to 2.0, 20.8 to 3.5, 20.9 to 5.0, 21.0 to 6.8, 21.1 to 8.5, 21.2 to 11.0, 21.3 to 13.2, 21.4 to 15.0, 21.5 to 17.0,
+            21.6 to 19.0, 21.7 to 20.8, 21.8 to 21.9, 21.9 to 22.7, 22.0 to 23.4, 22.2 to 32.0, 22.8 to 57.0, 23.0 to 63.0, 23.4 to 77.0, 23.7 to 88.0, 24.0 to 100.0
         )
         if (v <= t[0].first) return 0.0
         if (v >= t.last().first) return 100.0

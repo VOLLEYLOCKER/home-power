@@ -78,7 +78,7 @@ class BridgeService : Service() {
     private val pending = ArrayList<JSONArray>()
     private var lastPub = 0L
     private var topic = ""
-    private var capWh = 2800.0
+    private var capWh = 5300.0
     private lateinit var db: Db
     private val sOn = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val sNext = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -150,6 +150,23 @@ class BridgeService : Service() {
     }
 
     private val cdOn = HashSet<String>()           // розетки, де ми поставили таймер
+    private val cloudWanted = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    @Volatile private var cloudBatchAt = 0L
+    /** Раз на 3 хв одним запитом питаємо хмару про всі розетки, що мовчать по Wi-Fi понад 90 с. */
+    private fun cloudBatch() {
+        val nowC = System.currentTimeMillis()
+        if (nowC - cloudBatchAt < 180_000L || cloudWanted.isEmpty()) return
+        val tu = tuya ?: return
+        cloudBatchAt = nowC
+        val ids = cloudWanted.filter { (failSince[it] ?: nowC) < nowC - 90_000L }
+        cloudWanted.clear()
+        if (ids.isEmpty()) return
+        thread {
+            val m = tu.cloudStatusMany(ids)
+            for ((id, on) in m) { cloudOn[id] = on; if (sOn[id] == null) sOn[id] = on }
+            Shared.log("Хмара Tuya: стан ${m.size} з ${ids.size} розеток, всього запитів ${Tuya.cloudCalls}")
+        }
+    }
     private val cloudAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val cloudOn = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val failSince = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -189,7 +206,7 @@ class BridgeService : Service() {
             if (sv != null && sv.size >= 7) { chT0 = sv[1].toLong(); chT1 = sv[2].toLong(); chS0 = sv[3].toDouble(); chV0 = sv[4].toDouble(); chWh = sv[5].toDouble(); chUah = sv[6].toDouble() }
         } catch (_: Exception) {}
         try { db.dedupe() } catch (_: Exception) {}
-        capWh = p.getString("cap", "2800")!!.toDoubleOrNull() ?: 2800.0
+        capWh = Shared.capOf(p.getString("cap", "5300"))
         topic = p.getString("topic", "") ?: ""
         if (topic.isBlank()) {
             val ch = "abcdefghijklmnopqrstuvwxyz0123456789"
@@ -562,6 +579,7 @@ class BridgeService : Service() {
         if (now - sAt < 3000) return
         sAt = now
         wifiCheck(now)
+        cloudBatch()
         for (d in Devices.list(this)) {
             if (!TuyaLocal.hasKey(d.id)) continue
             if ((sNext[d.id] ?: 0L) > now) continue
@@ -578,13 +596,7 @@ class BridgeService : Service() {
                             val tp = topic
                             thread { Net.publish("$tp-alerts", "Немає зв'язку з розеткою: ${d.name}. Працює за таймером у розетці.", "GridGuard", "high") }
                         }
-                        // локально розетка мовчить — раз на 15 хв питаємо хмару Tuya (1 запит), щоб показати хоч якийсь стан
-                        val nowC = System.currentTimeMillis()
-                        if (nowC - fs > 90_000L && nowC - (cloudAt[d.id] ?: 0L) > 15 * 60_000L) {
-                            cloudAt[d.id] = nowC
-                            val cs = tuya?.cloudStatus(d.id)
-                            if (cs != null) { cloudOn[d.id] = cs; Shared.log("Розетка ${d.name}: стан з хмари — " + (if (cs) "увімкнено" else "вимкнено")) }
-                        }
+                        cloudWanted.add(d.id)
                         if (cloudOn[d.id] != null && sOn[d.id] == null) sOn[d.id] = cloudOn[d.id]!!
                         if (System.currentTimeMillis() - (dbgAt[d.id] ?: 0L) > 120_000) { dbgAt[d.id] = System.currentTimeMillis(); Shared.log("Розетка ${d.name}: немає відповіді (${TuyaLocal.errs[d.id] ?: "немає IP"})") }
                     } else {

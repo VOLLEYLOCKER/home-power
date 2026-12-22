@@ -162,7 +162,7 @@ class MainActivity : Activity() {
             return V(r.ts, r.gridOk, r.grid, r.batt, r.soc, r.pLoad, r.loadPct, r.leftMin, r.outageStart, 0.0)
         }
         val l = Shared.live ?: return null
-        val cap = prefs.getString("cap", "2800")!!.toDoubleOrNull() ?: 2800.0
+        val cap = Shared.capOf(prefs.getString("cap", "5300"))
         val soc = if (Shared.soc < 0) Shared.socFromV(l.batt) else Shared.soc
         return V(l.ts, Shared.gridOk != false && l.grid >= 150, l.grid, l.batt, soc, l.pLoad, l.loadPct,
             Shared.leftMinutes(soc, Shared.loadAvg, cap), Shared.outageStart, l.gridA)
@@ -321,7 +321,7 @@ class MainActivity : Activity() {
         val sockSum = Shared.socks.sumOf { it.w ?: 0.0 }.toInt()
         val homeW = maxOf(v.p, sockSum)
         val chg = if (v.ok) Shared.chargeW else 0
-        val cap = prefs.getString("cap", "2800")!!.toDoubleOrNull() ?: 2800.0
+        val cap = Shared.capOf(prefs.getString("cap", "5300"))
         val tar = if (viewMode) Shared.tariff else (prefs.getString("tar", "4.32")!!.replace(',', '.').toDoubleOrNull() ?: 4.32)
         homeHist.add(homeW.toDouble()); while (homeHist.size > 60) homeHist.removeAt(0)
         val alwaysW = Shared.socks.filter { !it.cut }.sumOf { it.w ?: 0.0 }
@@ -630,7 +630,7 @@ class MainActivity : Activity() {
             idE = field(c, "Tuya Access ID", prefs.getString("tid", "")!!)
             secE = field(c, "Tuya Access Secret", prefs.getString("tsec", "")!!, true)
             macE = field(c, "Bluetooth-адреса модуля", prefs.getString("mac", "E8:88:6C:53:13:21")!!)
-            capE = field(c, "Ємність батарей, Вт·год (для часу залишку)", prefs.getString("cap", "2800")!!)
+            capE = field(c, "Корисна ємність батарей, Вт·год (для часу залишку)", Shared.capOf(prefs.getString("cap", "5300")).toInt().toString())
             tarE = field(c, "Тариф, грн/кВт·год (зараз для населення 4,32)", prefs.getString("tar", "4.32")!!)
             tarnE = field(c, "Нічний тариф 23:00–07:00, грн (лише з двозонним лічильником; порожньо — як денний)", prefs.getString("tarn", "")!!)
             cutC = CheckBox(this).apply { text = "Вимикати розетки, коли зникає світло"; setTextColor(Color.WHITE); isChecked = prefs.getBoolean("autocut", true) }

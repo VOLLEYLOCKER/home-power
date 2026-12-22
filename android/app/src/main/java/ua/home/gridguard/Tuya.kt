@@ -117,6 +117,29 @@ class Tuya(private val clientId: String, private val secret: String) {
         return null
     }
 
+    @Volatile var cloudCalls = 0
+    /** Стан кількох розеток одним запитом (якщо хмара не підтримує пакетний — по одній). id → увімкнено. */
+    fun cloudStatusMany(ids: List<String>): Map<String, Boolean> {
+        val out = HashMap<String, Boolean>()
+        if (ids.isEmpty()) return out
+        try {
+            ensureToken()
+            for (p in listOf("/v1.0/devices/status?device_ids=", "/v1.0/iot-03/devices/status?device_ids=")) {
+                cloudCalls++
+                val r = call("GET", p + ids.joinToString(","), null, true)
+                if (!r.optBoolean("success")) { val e = r.optInt("code", 0); if (e == 1010 || e == 1011) token = null; continue }
+                val a = r.optJSONArray("result") ?: continue
+                for (i in 0 until a.length()) {
+                    val o = a.getJSONObject(i); val id = o.optString("id"); val st = o.optJSONArray("status") ?: continue
+                    for (k in 0 until st.length()) { val s = st.getJSONObject(k); val c = s.optString("code"); if (c == "switch_1" || c == "switch") out[id] = s.optBoolean("value") }
+                }
+                if (out.isNotEmpty()) return out
+            }
+        } catch (_: Exception) {}
+        for (id in ids) { cloudCalls++; cloudStatus(id)?.let { out[id] = it } }
+        return out
+    }
+
     /** Усі пристрої проєкту: id, назва, онлайн. Кидає виняток з текстом помилки. */
     fun listDevices(): List<Triple<String, String, Boolean>> {
         ensureToken()
