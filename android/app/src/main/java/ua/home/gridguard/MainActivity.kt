@@ -261,7 +261,9 @@ class MainActivity : Activity() {
         var ip = prefs.getString("rtip", "")!!.trim()
         if (ip.isEmpty()) ip = Shared.routerGw
         if (ip.isEmpty()) { Toast.makeText(this, "Не знаю адресу роутера: впишіть її вручну (зазвичай 192.168.0.1)", Toast.LENGTH_LONG).show(); return }
-        val url = if (ip.startsWith("http")) ip else "http://$ip"
+        val base = if (ip.startsWith("http")) ip else "http://$ip"
+        // головна "/" у TP-Link порожня — відкриваємо сторінку входу напряму
+        val url = if (base.removePrefix("http://").removePrefix("https://").contains("/")) base else base.trimEnd('/') + "/webpages/login.html"
         val u = prefs.getString("rtuser", "")!!; val pw = prefs.getString("rtpass", "")!!
         val wv = WebView(this)
         wv.settings.javaScriptEnabled = true; wv.settings.domStorageEnabled = true
