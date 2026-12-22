@@ -40,6 +40,8 @@ object Shared {
     @Volatile var curLoadLevel: Int = 0
     @Volatile var hubIp: String = ""
     @Volatile var tsIp: String = ""
+    @Volatile var wifiInfo: String = ""
+    @Volatile var routerGw: String = ""
     @Volatile var viaTs: Boolean = false
     @Volatile var socksAt: Long = 0
 

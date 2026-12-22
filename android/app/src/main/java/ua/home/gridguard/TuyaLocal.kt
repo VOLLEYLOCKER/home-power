@@ -38,6 +38,7 @@ object TuyaLocal {
         p()?.edit()?.putString("ip_$id", ip)?.putInt("ver_$id", v)?.apply()
     }
 
+    val failCnt = ConcurrentHashMap<String, Int>()
     private fun forget(id: String) { conn.remove(id); p()?.edit()?.remove("ip_$id")?.remove("ver_$id")?.apply() }
 
     /** Тихий запит стану: true/false — вмикач; null — не вдалося локально. Потужність кладе в Shared.watts. */
@@ -52,7 +53,7 @@ object TuyaLocal {
         val tryOnce = {
             val c = loadCache(id)
             if (c == null) null else try {
-                TuyaLan(c.first, id, key(id), c.second, 1500).use { l ->
+                TuyaLan(c.first, id, key(id), c.second, 3000).use { l ->
                     val m = l.query()
                     lastDps[id] = m.toString()
                     val p19 = m["19"]?.toDoubleOrNull()
@@ -72,23 +73,28 @@ object TuyaLocal {
             } catch (e: Exception) { errs[id] = e.toString(); null }
         }
         var r = tryOnce()
-        if (r == null && loadCache(id) != null) { forget(id); }
-        if (r == null) { discover(false); r = tryOnce() }
+        if (r == null) {
+            val n = (failCnt[id] ?: 0) + 1; failCnt[id] = n
+            // адресу НЕ забуваємо після збою: слабкий Wi-Fi розетки не означає, що вона змінила IP
+            if (loadCache(id) == null) discover(false) else if (n % 3 == 0) discover(false, setOf(id))
+            r = tryOnce()
+        }
+        if (r != null) failCnt.remove(id)
         return r
     }
 
     /** true — розетка прийняла команду локально. */
     fun setSwitch(id: String, on: Boolean): Boolean {
         if (!hasKey(id)) return false
-        for (attempt in 0..1) {
+        for (attempt in 0..2) {
             val c = loadCache(id)
             if (c != null) {
                 try {
-                    TuyaLan(c.first, id, key(id), c.second, 1500).use { l -> if (l.setSwitch("1", on)) return true }
+                    TuyaLan(c.first, id, key(id), c.second, 3000).use { l -> if (l.setSwitch("1", on)) return true }
                 } catch (_: Exception) {}
-                forget(id)
             }
-            if (attempt == 0) discover(false)
+            if (attempt == 0) discover(false, setOf(id))
+            else Thread.sleep(700)
         }
         return false
     }
@@ -153,20 +159,20 @@ object TuyaLocal {
     }
 
     /** Скануємо /24 на відкритий порт 6668 і підбираємо до хостів наші розетки за ключем. Повертає звіт. */
-    fun discover(force: Boolean): String {
+    fun discover(force: Boolean, recheck: Set<String> = emptySet()): String {
         synchronized(scanLock) {
             val now = System.currentTimeMillis()
             if (!force && now - lastScan < 60_000) return "щойно сканували"
             lastScan = now
             val prefix = localPrefix() ?: return "немає Wi-Fi мережі"
-            val ids = Devices.list(ctx!!).map { it.id }.filter { hasKey(it) && loadCache(it) == null }
+            val ids = Devices.list(ctx!!).map { it.id }.filter { hasKey(it) && (loadCache(it) == null || it in recheck) }
             if (ids.isEmpty()) return "усі розетки вже знайдені"
             // 1) оголошення пристроїв по UDP: точно знаємо id, IP та версію
             val names = Devices.list(ctx!!).associate { it.id to it.name }
             val heard = listenBroadcasts(9000)
             val lines = ArrayList<String>()
             for (id in ids) heard[id]?.let { (ip, v) ->
-                if (v in intArrayOf(33, 34, 35)) { remember(id, ip, v); lines.add("${names[id]} → $ip (v${v / 10.0}, UDP)") }
+                if (v in intArrayOf(33, 34, 35)) { if (loadCache(id)?.first != ip) remember(id, ip, v); lines.add("${names[id]} → $ip (v${v / 10.0}, UDP)") }
             }
             val ids2 = ids.filter { loadCache(it) == null }
             if (ids2.isEmpty()) return "Wi-Fi: знайдено ${ids.size} з ${ids.size}\n" + lines.joinToString("\n")

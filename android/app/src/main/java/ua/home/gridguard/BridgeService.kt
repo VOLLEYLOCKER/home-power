@@ -482,7 +482,7 @@ class BridgeService : Service() {
         o.put("soc", Math.round(Shared.soc * 10) / 10.0); o.put("p", live.pLoad)
         o.put("left", Shared.leftMinutes(Shared.soc, Shared.loadAvg, capWh))
         o.put("ok", Shared.gridOk != false); o.put("o", Shared.outageStart); o.put("lp", live.loadPct)
-        o.put("socks", buildSocks()); o.put("cw", Shared.chargeW); Shared.chSess?.let { cs -> o.put("ch", JSONObject().put("a", cs.active).put("t0", cs.t0).put("t1", cs.t1).put("s0", cs.s0).put("s1", cs.s1).put("v0", cs.v0).put("v1", cs.v1).put("wh", cs.wh).put("uah", cs.uah)) }; o.put("ip", localIp()); o.put("tip", tsIp()); o.put("tar", price(System.currentTimeMillis())); o.put("dwh", Math.round(dayWh)); o.put("duah", Math.round(dayUah * 100) / 100.0)
+        o.put("socks", buildSocks()); o.put("cw", Shared.chargeW); Shared.chSess?.let { cs -> o.put("ch", JSONObject().put("a", cs.active).put("t0", cs.t0).put("t1", cs.t1).put("s0", cs.s0).put("s1", cs.s1).put("v0", cs.v0).put("v1", cs.v1).put("wh", cs.wh).put("uah", cs.uah)) }; o.put("wf", Shared.wifiInfo); o.put("ip", localIp()); o.put("tip", tsIp()); o.put("tar", price(System.currentTimeMillis())); o.put("dwh", Math.round(dayWh)); o.put("duah", Math.round(dayUah * 100) / 100.0)
         o.put("ver", Updater.version(this)); o.put("us", Updater.stage); o.put("up", Updater.pct)
         return o
     }
@@ -505,10 +505,38 @@ class BridgeService : Service() {
 
     // ---------------- Розетки: опит по Wi-Fi, команди від інших телефонів ----------------
 
+    private var wfAt = 0L; private var wfLast = ""; private var wfLogAt = 0L
+    /** Раз на хвилину: на якому діапазоні станція, який сигнал, чи видно роутер, скільки розеток на зв'язку. */
+    private fun wifiCheck(now: Long) {
+        if (now - wfAt < 60_000) return
+        wfAt = now
+        thread {
+            try {
+                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                @Suppress("DEPRECATION") val ci = wm.connectionInfo
+                @Suppress("DEPRECATION") val gwInt = wm.dhcpInfo?.gateway ?: 0
+                val gw = if (gwInt != 0) String.format("%d.%d.%d.%d", gwInt and 255, gwInt shr 8 and 255, gwInt shr 16 and 255, gwInt shr 24 and 255) else ""
+                val fq = ci?.frequency ?: 0
+                val band = if (fq in 2400..2500) "2,4 ГГц" else if (fq > 4900) "5 ГГц" else "?"
+                val ch = if (fq in 2412..2484) (fq - 2407) / 5 else if (fq > 5000) (fq - 5000) / 5 else 0
+                val rssi = ci?.rssi ?: 0
+                var gwOk = false
+                if (gw.isNotEmpty()) gwOk = try { java.net.InetAddress.getByName(gw).isReachable(1500) } catch (_: Exception) { false }
+                val devs = Devices.list(this).filter { TuyaLocal.hasKey(it.id) }
+                val up = devs.count { sOn[it.id] != null }
+                val txt = "Wi-Fi станції: $band, канал $ch, $rssi дБм, роутер ${if (gwOk) "відповідає" else "НЕ відповідає"}, розеток на зв'язку $up з ${devs.size}"
+                Shared.wifiInfo = txt; Shared.routerGw = gw
+                val key = "$band$gwOk$up"
+                if (key != wfLast || System.currentTimeMillis() - wfLogAt > 600_000L) { wfLast = key; wfLogAt = System.currentTimeMillis(); Shared.log(txt) }
+            } catch (e: Exception) { Shared.log("перевірка Wi-Fi: $e") }
+        }
+    }
+
     private fun pollSocks() {
         val now = System.currentTimeMillis()
         if (now - sAt < 3000) return
         sAt = now
+        wifiCheck(now)
         for (d in Devices.list(this)) {
             if (!TuyaLocal.hasKey(d.id)) continue
             if ((sNext[d.id] ?: 0L) > now) continue

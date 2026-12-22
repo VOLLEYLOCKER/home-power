@@ -60,6 +60,7 @@ class MainActivity : Activity() {
 
     // стан екрана «Відключення»
     private var showStats = false
+    private lateinit var routerE: EditText; private lateinit var routerUE: EditText; private lateinit var routerPE: EditText
     private var sMode = 0
     private var chartSel = -1
     private var fMode = 1
@@ -248,6 +249,31 @@ class MainActivity : Activity() {
         body.removeAllViews(); body.addView(s, FrameLayout.LayoutParams(-1, -1))
         screen = s
         if (keep > 0) s.post { s.scrollTo(0, keep) }
+    }
+
+    private fun openRouter() {
+        var ip = prefs.getString("rtip", "")!!.trim()
+        if (ip.isEmpty()) ip = Shared.routerGw
+        if (ip.isEmpty()) { Toast.makeText(this, "Не знаю адресу роутера: впишіть її вручну (зазвичай 192.168.0.1)", Toast.LENGTH_LONG).show(); return }
+        val url = if (ip.startsWith("http")) ip else "http://$ip"
+        val u = prefs.getString("rtuser", "")!!; val pw = prefs.getString("rtpass", "")!!
+        val wv = WebView(this)
+        wv.settings.javaScriptEnabled = true; wv.settings.domStorageEnabled = true
+        wv.settings.useWideViewPort = true; wv.settings.loadWithOverviewMode = true
+        wv.settings.setSupportZoom(true); wv.settings.builtInZoomControls = true; wv.settings.displayZoomControls = false
+        val js = "(function(){var p=document.querySelector('input[type=password]');if(!p)return;var us=document.querySelectorAll('input[type=text],input[type=email],input:not([type])');var u=us.length?us[0]:null;" +
+            "function set(e,v){var s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}" +
+            "if(u&&" + JSONObject.quote(u) + ".length)set(u," + JSONObject.quote(u) + ");if(" + JSONObject.quote(pw) + ".length)set(p," + JSONObject.quote(pw) + ")})()"
+        wv.webViewClient = object : android.webkit.WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                if (pw.isNotEmpty() || u.isNotEmpty()) { view?.evaluateJavascript(js, null); view?.postDelayed({ view.evaluateJavascript(js, null) }, 1500) }
+            }
+        }
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val dlg = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_NoActionBar).setView(lay).create()
+        lay.addView(Button(this).apply { text = "✕ Закрити роутер"; setOnClickListener { dlg.dismiss() } })
+        lay.addView(wv, LinearLayout.LayoutParams(-1, 0, 1f))
+        dlg.show(); wv.loadUrl(url)
     }
 
     // ================= ГОЛОВНА =================
@@ -523,6 +549,7 @@ class MainActivity : Activity() {
         val c = card("Розетки", if (!viewMode) "наживо, по Wi-Fi вдома" else if (!lanOk()) "через інтернет" else if (Shared.viaTs) "Tailscale" else "наживо, по Wi-Fi вдома")
         val ss = Shared.socks
         if (ss.isEmpty()) { c.addView(tv(if (viewMode) Shared.remoteErr.ifEmpty { "Чекаю дані від станції…" } else "Чекаю дані розеток (потрібні ключі Tuya і запущена станція)", 13f, SEC)); col.addView(c); powerCards(col); return }
+        if (Shared.wifiInfo.isNotEmpty()) c.addView(tv(Shared.wifiInfo, 11f, if (Shared.wifiInfo.contains("НЕ відповідає")) RED else SEC).apply { setPadding(0, dp(2), 0, dp(4)) })
         val modes = listOf("Вт", "В", "А", "кВт·год")
         c.addView(chipRow(*modes.mapIndexed { i, n -> chip(n, i == sMode) { sMode = i; render(true) } }.toTypedArray()))
         val homeSum = ss.sumOf { it.w ?: 0.0 }
@@ -595,7 +622,11 @@ class MainActivity : Activity() {
             c.addView(cutC)
         }
         val tp = prefs.getString("topic", "") ?: ""
-        topicE = field(c, if (viewMode) "Код станції (скопіюйте з телефону станції)" else "Код для дружини (її застосунок вводить цей код)", tp)
+        topicE = field(c, if (viewMode) "Код станції (скопіюйте з телефону станції)" else "Код для дружини (її застосунок вводить цей код)", tp, true)
+        c.addView(CheckBox(this).apply { text = "Показати код"; setTextColor(SEC)
+            setOnCheckedChangeListener { _, on -> val keep = topicE.selectionStart
+                topicE.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or (if (on) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else InputType.TYPE_TEXT_VARIATION_PASSWORD)
+                topicE.setSelection(topicE.text.length.coerceAtLeast(0)) } })
         if (viewMode) {
             val tsE = field(c, "Адреса станції в Tailscale (100.x.x.x) — необов'язково, підтягнеться сама", prefs.getString("tsip", "") ?: "")
             tsE.addTextChangedListener(object : android.text.TextWatcher {
@@ -649,6 +680,18 @@ class MainActivity : Activity() {
         lc.addView(tv(Shared.status, 13f, Color.WHITE)); lc.addView(tv(Shared.logText(), 11f, SEC))
         col.addView(lc)
         val sb = card()
+        if (!viewMode) {
+            val rc = card("Роутер (для станції)")
+            rc.addView(tv("Тут можна зайти в налаштування роутера прямо зі станції. Логін і пароль зберігаються лише на цьому телефоні й підставляються у форму входу самі; натискаєте «Увійти» ви.", 12f, SEC))
+            val gw = Shared.routerGw
+            routerE = field(rc, "Адреса роутера (порожньо — візьметься шлюз ${if (gw.isEmpty()) "Wi-Fi" else gw})", prefs.getString("rtip", "")!!)
+            routerUE = field(rc, "Логін роутера (часто порожній або admin)", prefs.getString("rtuser", "")!!)
+            routerPE = field(rc, "Пароль роутера", prefs.getString("rtpass", "")!!, true)
+            rc.addView(Button(this).apply { text = "Зберегти і відкрити роутер"; setOnClickListener {
+                prefs.edit().putString("rtip", routerE.text.toString().trim()).putString("rtuser", routerUE.text.toString().trim()).putString("rtpass", routerPE.text.toString()).apply()
+                openRouter() } })
+            sb.addView(rc)
+        }
         sb.addView(Button(this).apply { text = if (showStats) "Сховати статистику" else "Статистика (графік, рекорди, журнал)"; setOnClickListener { showStats = !showStats; render(true) } })
         col.addView(sb)
         if (showStats) statsCards(col)
@@ -797,6 +840,7 @@ class MainActivity : Activity() {
             Shared.socks = l; Shared.socksAt = System.currentTimeMillis()
         }
         if (last.has("cw")) Shared.chargeW = last.optInt("cw")
+        if (last.has("wf")) Shared.wifiInfo = last.optString("wf")
         if (last.has("tar")) Shared.tariff = last.optDouble("tar", 4.32)
         if (last.has("dwh")) { Shared.dayWh = last.optDouble("dwh"); Shared.dayUah = last.optDouble("duah") }
         last.optJSONObject("ch")?.let { o -> Shared.chSess = Shared.ChSess(o.optBoolean("a"), o.optLong("t0"), o.optLong("t1"), o.optDouble("s0"), o.optDouble("s1"), o.optDouble("v0"), o.optDouble("v1"), o.optDouble("wh"), o.optDouble("uah")) }
