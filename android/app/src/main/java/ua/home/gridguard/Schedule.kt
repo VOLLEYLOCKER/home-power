@@ -30,7 +30,7 @@ object Schedule {
 
     fun refresh() {
         val now = System.currentTimeMillis()
-        if (now - fetched < 30 * 60_000L) return
+        if (now - fetched < 10 * 60_000L) return
         fetched = now
         thread {
             try {
