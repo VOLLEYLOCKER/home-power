@@ -797,7 +797,7 @@ class BridgeService : Service() {
         runPlan(now)
         enforce(now)
         armOffline(now)
-        if (now - lastUpd > 6 * 3600_000L) { lastUpd = now; thread { Updater.check(applicationContext, false) } }
+        if (now - lastUpd > 15 * 60_000L) { lastUpd = now; thread { Updater.check(applicationContext, false) } }
         if (now - lastSched < 10_000) return
         lastSched = now
         Schedule.refresh()

@@ -195,7 +195,16 @@ class MainActivity : Activity() {
         select(0)
         val t = prefs.getString("tid", "")!!; val s = prefs.getString("tsec", "")!!
         if (t.isNotEmpty() && s.isNotEmpty()) tuya = Tuya(t, s)
-        if (!viewMode && prefs.getBoolean("run", false)) ensureService()
+        if (!viewMode) {
+            prefs.edit().putBoolean("run", true).apply()
+            ensureService()
+            // один раз просимо не присипляти застосунок (система запам'ятовує)
+            try {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                if (!pm.isIgnoringBatteryOptimizations(packageName))
+                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            } catch (_: Exception) {}
+        }
     }
 
     private fun tabNames() = if (viewMode) listOf("Головна", "Відключення", "Розетки", "Налаштування") else listOf("Головна", "Відключення", "Розетки", "Налаштування")
@@ -229,13 +238,17 @@ class MainActivity : Activity() {
                 .setPositiveButton("Дозволити") { _, _ -> startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
                 .setNegativeButton("Пізніше", null).show()
         }
-        if (System.currentTimeMillis() - updAt > 3600_000L) { updAt = System.currentTimeMillis(); thread { Updater.check(applicationContext, false) } }
+        if (System.currentTimeMillis() - updAt > 900_000L) { updAt = System.currentTimeMillis(); thread { Updater.check(applicationContext, false) } }
         h.post(object : Runnable { override fun run() {
             if ((tabKey() == "Головна" || tabKey() == "Розетки") && System.currentTimeMillis() - lastTouch > 6000) render(false)
             h.postDelayed(this, if (tabKey() == "Розетки") 2000 else 5000) } })
     }
 
-    override fun onPause() { h.removeCallbacksAndMessages(null); super.onPause() }
+    override fun onPause() {
+        h.removeCallbacksAndMessages(null)
+        if (!viewMode) { val t = prefs.getString("tid", "")!!; val sc = prefs.getString("tsec", "")!!; tuya = if (t.isNotEmpty() && sc.isNotEmpty()) Tuya(t, sc) else null }
+        super.onPause()
+    }
 
     private fun render(force: Boolean) {
         val key = tabKey()
@@ -612,9 +625,6 @@ class MainActivity : Activity() {
     }
 
     // ================= НАЛАШТУВАННЯ =================
-    private lateinit var idE: EditText; private lateinit var secE: EditText; private lateinit var macE: EditText
-    private lateinit var tarE: EditText; private lateinit var tarnE: EditText
-    private lateinit var capE: EditText; private lateinit var topicE: EditText; private lateinit var cutC: CheckBox
 
     private fun field(col: LinearLayout, label: String, value: String, pass: Boolean = false): EditText {
         col.addView(tv(label, 12f, SEC).apply { setPadding(0, dp(10), 0, 0) })
@@ -625,53 +635,28 @@ class MainActivity : Activity() {
         col.addView(e); return e
     }
 
-    private fun settings(col: LinearLayout) {
-        val c = card("Налаштування")
-        val rg = RadioGroup(this)
-        val r1 = RadioButton(this).apply { text = "Це станція (телефон біля інвертора)"; setTextColor(Color.WHITE); id = 1 }
-        val r2 = RadioButton(this).apply { text = "Це перегляд (телефон дружини)"; setTextColor(Color.WHITE); id = 2 }
-        rg.addView(r1); rg.addView(r2); rg.check(if (viewMode) 2 else 1)
-        c.addView(rg)
-        if (!viewMode) {
-            idE = field(c, "Tuya Access ID", prefs.getString("tid", "")!!)
-            secE = field(c, "Tuya Access Secret", prefs.getString("tsec", "")!!, true)
-            macE = field(c, "Bluetooth-адреса модуля", prefs.getString("mac", "E8:88:6C:53:13:21")!!)
-            capE = field(c, "Корисна ємність батарей, Вт·год (для часу залишку)", Shared.capOf(prefs.getString("cap", "5300")).toInt().toString())
-            tarE = field(c, "Тариф, грн/кВт·год (зараз для населення 4,32)", prefs.getString("tar", "4.32")!!)
-            tarnE = field(c, "Нічний тариф 23:00–07:00, грн (лише з двозонним лічильником; порожньо — як денний)", prefs.getString("tarn", "")!!)
-            cutC = CheckBox(this).apply { text = "Вимикати розетки, коли зникає світло"; setTextColor(Color.WHITE); isChecked = prefs.getBoolean("autocut", true) }
-            c.addView(cutC)
-        }
-        val tp = prefs.getString("topic", "") ?: ""
-        topicE = field(c, if (viewMode) "Код станції (скопіюйте з телефону станції)" else "Код для дружини (її застосунок вводить цей код)", tp, true)
-        c.addView(CheckBox(this).apply { text = "Показати код"; setTextColor(SEC)
-            setOnCheckedChangeListener { _, on -> val keep = topicE.selectionStart
-                topicE.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or (if (on) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else InputType.TYPE_TEXT_VARIATION_PASSWORD)
-                topicE.setSelection(topicE.text.length.coerceAtLeast(0)) } })
-        if (viewMode) {
-            val tsE = field(c, "Адреса станції в Tailscale (100.x.x.x) — необов'язково, підтягнеться сама", prefs.getString("tsip", "") ?: "")
-            tsE.addTextChangedListener(object : android.text.TextWatcher {
-                override fun afterTextChanged(e: android.text.Editable?) { val v = e.toString().trim(); prefs.edit().putString("tsip", v).apply(); Shared.tsIp = v }
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            })
-        }
-        col.addView(c)
+    private var cfgOpen = false
 
-        val bc = card()
-        fun btn(t: String, f: () -> Unit) = bc.addView(Button(this).apply { text = t; setOnClickListener { f() } })
-        btn(if (viewMode) "Зберегти" else "Зберегти і запустити") { save(rg.checkedRadioButtonId == 2) }
-        if (!viewMode) {
-            btn("Зупинити") { prefs.edit().putBoolean("run", false).apply(); stopService(Intent(this, BridgeService::class.java)) }
-            btn("Не присипляти застосунок (рекомендую)") {
-                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                if (!pm.isIgnoringBatteryOptimizations(packageName))
-                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-            }
-            btn("Перевірити Tuya") { checkTuya() }
-            btn("Поділитись кодом з дружиною") {
-                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, topicE.text.toString().trim()) }, "Код станції"))
-            }
+    /** Поле, що саме зберігається при кожній зміні (кнопки «Зберегти» більше немає). */
+    private fun sfield(col: LinearLayout, label: String, key: String, def: String, pass: Boolean = false, shown: String = def): EditText {
+        val e = field(col, label, shown, pass)
+        e.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(x: android.text.Editable?) { prefs.edit().putString(key, x.toString().trim()).apply() }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+        return e
+    }
+
+    private fun settings(col: LinearLayout) {
+        val top = card()
+        fun btn(t: String, f: () -> Unit) = top.addView(Button(this).apply { text = t; setOnClickListener { f() } })
+        // Оновлення: само перевіряється й ставиться; кнопка лише коли є нова версія
+        top.addView(tv("Версія ${Updater.version(this)}" + (if (Updater.info.isNotEmpty()) " · " + Updater.info else ""), 12f, SEC))
+        if (!Updater.canInstall(this)) btn("Дозволити автооновлення") {
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+        } else if (Updater.available > Updater.version(this)) btn("Оновити до v${Updater.available}") {
+            thread { Updater.check(applicationContext, true); h.post { render(true) } }
         }
         if (viewMode) btn("Оновити станцію") { updateStationDialog() }
         if (viewMode) btn("Показати лог станції") {
@@ -685,58 +670,66 @@ class MainActivity : Activity() {
                 }
             }
         }
-        btn("Перевірити оновлення") { thread { Updater.check(applicationContext, true); h.post { render(true) } } }
-        if (!Updater.canInstall(this)) btn("Дозволити автооновлення") {
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+        if (!viewMode) btn("Перевірити розетки (Tuya)") { checkTuya() }
+        col.addView(top)
+
+        // Журнал: маленьке вікно, гортається пальцем
+        val lc = card("Журнал (гортайте)")
+        lc.addView(tv(Shared.status, 13f, Color.WHITE))
+        val lsv = object : ScrollView(this) {
+            override fun onTouchEvent(ev: android.view.MotionEvent): Boolean { parent?.requestDisallowInterceptTouchEvent(true); return super.onTouchEvent(ev) }
+            override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean { parent?.requestDisallowInterceptTouchEvent(true); return super.onInterceptTouchEvent(ev) }
         }
-        btn("Експорт налаштувань та історії") {
-            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"; putExtra(Intent.EXTRA_TITLE, "gridguard-backup.json") }, 101)
-        }
-        btn("Імпорт налаштувань та історії") {
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, 102)
-        }
-        if (Updater.info.isNotEmpty()) bc.addView(tv(Updater.info, 12f, SEC))
-        col.addView(bc)
-        val lc = card("Журнал")
-        lc.addView(tv(Shared.status, 13f, Color.WHITE)); lc.addView(tv(Shared.logText(), 11f, SEC))
+        lsv.addView(TextView(this).apply { text = Shared.logText(); textSize = 11f; setTextColor(SEC) })
+        lc.addView(lsv, LinearLayout.LayoutParams(-1, dp(200)))
         col.addView(lc)
-        val sb = card()
-        if (!viewMode) {
-            val rc = card("Роутер (для станції)")
-            rc.addView(tv("Тут можна зайти в налаштування роутера прямо зі станції. Логін і пароль зберігаються лише на цьому телефоні й підставляються у форму входу самі; натискаєте «Увійти» ви.", 12f, SEC))
-            val gw = Shared.routerGw
-            routerE = field(rc, "Адреса роутера (порожньо — візьметься шлюз ${if (gw.isEmpty()) "Wi-Fi" else gw})", prefs.getString("rtip", "")!!)
-            routerUE = field(rc, "Логін роутера (часто порожній або admin)", prefs.getString("rtuser", "")!!)
-            routerPE = field(rc, "Пароль роутера", prefs.getString("rtpass", "")!!, true)
-            rc.addView(Button(this).apply { text = "Зберегти і відкрити роутер"; setOnClickListener {
-                prefs.edit().putString("rtip", routerE.text.toString().trim()).putString("rtuser", routerUE.text.toString().trim()).putString("rtpass", routerPE.text.toString()).apply()
-                openRouter() } })
-            sb.addView(rc)
+
+        // Налаштування: згортаються одним дотиком
+        val hc = card()
+        hc.addView(Button(this).apply { text = (if (cfgOpen) "▾ " else "▸ ") + "Налаштування"; setOnClickListener { cfgOpen = !cfgOpen; render(true) } })
+        col.addView(hc)
+        if (cfgOpen) {
+            val c = card()
+            if (!viewMode) {
+                sfield(c, "Tuya Access ID", "tid", "", false, prefs.getString("tid", "")!!)
+                sfield(c, "Tuya Access Secret", "tsec", "", true, prefs.getString("tsec", "")!!)
+                sfield(c, "Bluetooth-адреса модуля", "mac", "", false, prefs.getString("mac", "E8:88:6C:53:13:21")!!)
+                sfield(c, "Корисна ємність батарей, Вт·год", "cap", "", false, Shared.capOf(prefs.getString("cap", "5300")).toInt().toString())
+                sfield(c, "Тариф, грн/кВт·год", "tar", "", false, prefs.getString("tar", "4.32")!!)
+                sfield(c, "Нічний тариф 23:00–07:00 (порожньо — як денний)", "tarn", "", false, prefs.getString("tarn", "")!!)
+                c.addView(CheckBox(this).apply { text = "Вимикати розетки, коли зникає світло"; setTextColor(Color.WHITE); isChecked = prefs.getBoolean("autocut", true)
+                    setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("autocut", on).apply() } })
+            }
+            sfield(c, if (viewMode) "Код станції (скопіюйте з телефону станції)" else "Код для дружини", "topic", "", false, prefs.getString("topic", "") ?: "")
+            if (viewMode) {
+                val tsE = field(c, "Адреса станції в Tailscale (100.x.x.x) — необов'язково", prefs.getString("tsip", "") ?: "")
+                tsE.addTextChangedListener(object : android.text.TextWatcher {
+                    override fun afterTextChanged(e: android.text.Editable?) { val v = e.toString().trim(); prefs.edit().putString("tsip", v).apply(); Shared.tsIp = v }
+                    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                })
+            }
+            c.addView(Button(this).apply { text = "Експорт налаштувань та історії"; setOnClickListener {
+                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"; putExtra(Intent.EXTRA_TITLE, "gridguard-backup.json") }, 101) } })
+            c.addView(Button(this).apply { text = "Імпорт налаштувань та історії"; setOnClickListener {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, 102) } })
+            col.addView(c)
+            if (!viewMode) {
+                val rc = card("Роутер (для станції)")
+                val gw = Shared.routerGw
+                routerE = field(rc, "Адреса роутера (порожньо — шлюз ${if (gw.isEmpty()) "Wi-Fi" else gw})", prefs.getString("rtip", "")!!)
+                routerUE = field(rc, "Логін роутера", prefs.getString("rtuser", "")!!)
+                routerPE = field(rc, "Пароль роутера", prefs.getString("rtpass", "")!!, true)
+                rc.addView(Button(this).apply { text = "Відкрити роутер"; setOnClickListener {
+                    prefs.edit().putString("rtip", routerE.text.toString().trim()).putString("rtuser", routerUE.text.toString().trim()).putString("rtpass", routerPE.text.toString()).apply()
+                    openRouter() } })
+                col.addView(rc)
+            }
         }
+        val sb = card()
         sb.addView(Button(this).apply { text = if (showStats) "Сховати статистику" else "Статистика (графік, рекорди, журнал)"; setOnClickListener { showStats = !showStats; render(true) } })
         col.addView(sb)
         if (showStats) statsCards(col)
-    }
-
-    private fun save(toView0: Boolean) {
-        var toView = toView0
-        if (!toView && !Shared.stationAllowed()) { toView = true; Toast.makeText(this, "Цей телефон не може бути станцією: станція — тільки Galaxy A51 біля інвертора. Увімкнено перегляд.", Toast.LENGTH_LONG).show() }
-        val e = prefs.edit().putString("mode", if (toView) "view" else "hub").putString("topic", topicE.text.toString().trim())
-        if (!toView && !viewMode) {
-            e.putString("tid", idE.text.toString().trim()).putString("tsec", secE.text.toString().trim())
-                .putString("mac", macE.text.toString().trim()).putString("cap", capE.text.toString().trim()).putString("tar", tarE.text.toString().trim()).putString("tarn", tarnE.text.toString().trim())
-                .putBoolean("autocut", cutC.isChecked).putBoolean("run", true)
-        }
-        e.apply()
-        viewMode = toView
-        if (viewMode) stopService(Intent(this, BridgeService::class.java))
-        else {
-            val t = prefs.getString("tid", "")!!; val s = prefs.getString("tsec", "")!!
-            tuya = if (t.isNotEmpty() && s.isNotEmpty()) Tuya(t, s) else null
-            prefs.edit().putBoolean("run", true).apply()
-            ensureService()
-        }
-        tab = 0; buildTabs(); render(true)
     }
 
     private fun ensureService() {
@@ -752,14 +745,15 @@ class MainActivity : Activity() {
     }
 
     private fun checkTuya() {
-        val t = Tuya(idE.text.toString().trim(), secE.text.toString().trim())
+        val t = Tuya(prefs.getString("tid", "")!!.trim(), prefs.getString("tsec", "")!!.trim())
         Shared.log("Перевіряю Tuya…")
         thread {
             val r = t.check()
             for (x in r.split("\n")) Shared.log(x)
             Shared.log("Шукаю розетки в Wi-Fi…")
-            for (x in TuyaLocal.discover(true).split("\n")) Shared.log(x)
-            h.post { render(false) }
+            val dl = TuyaLocal.discover(true)
+            for (x in dl.split("\n")) Shared.log(x)
+            h.post { render(false); AlertDialog.Builder(this).setTitle("Перевірка розеток").setMessage(r + "\n\n" + dl).setPositiveButton("Ок", null).show() }
         }
     }
 
