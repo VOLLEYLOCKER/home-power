@@ -58,6 +58,7 @@ class BridgeService : Service() {
     private var lowCnt = 0
     private var highCnt = 0
     private var cutByApp = false
+    @Volatile private var lossPubAt = 0L
     private val wasOn = HashSet<String>()      // що було ввімкнено перед вимкненням — його і вмикаємо назад
     private val cutOk = HashSet<String>()      // що вже вимкнули в цьому відключенні
     private var cutUntil = 0L                  // кінець відключення за графіком (мс)
@@ -448,7 +449,7 @@ class BridgeService : Service() {
     private fun onSample(workState: Int, batt: Double, inv: Double, gridV: Double) {
         val names = mapOf(0 to "PowerOn", 1 to "SelfTest", 2 to "OffGrid", 3 to "Grid-Tie", 4 to "Bypass", 5 to "Stop", 6 to "Grid Charging")
         val gname = when (grid) { Grid.OK -> "світло є"; Grid.LOST -> "СВІТЛА НЕМАЄ"; else -> "визначаю" }
-        setStatus("Мережа ${"%.1f".format(gridV)} V — $gname\nРежим: ${names[workState] ?: workState}\nАкумулятор ${"%.1f".format(batt)} V, інвертор ${"%.1f".format(inv)} V" + (if (Shared.sockUp.isNotEmpty()) "\nРозетки на зв'язку: ${Shared.sockUp}" else ""))
+        setStatus("Мережа ${"%.1f".format(gridV)} V — $gname\nРежим: ${names[workState] ?: workState}\nАкумулятор ${"%.1f".format(batt)} V, інвертор ${"%.1f".format(inv)} V" + (if (Shared.sockUp.isNotEmpty()) "\nРозетки на зв'язку: ${Shared.sockUp}" else "") + (if (Shared.pubAt > 0) "\nУ хмару: ${if (Shared.pubOk) "ok" else "ПОМИЛКА"} о ${java.text.SimpleDateFormat("HH:mm").format(java.util.Date(Shared.pubAt))}" else ""))
 
         // Захист від сміття: якщо акумулятор «0 В», дані не вважаємо справжніми.
         if (batt < 8.0) return
@@ -556,7 +557,7 @@ class BridgeService : Service() {
         val body = o.toString()
         val t = topic
         pending.clear()
-        thread { val err = Net.publish(t, body); if (err != null) Shared.log("Дружині: $err") }
+        thread { val err = Net.publish(t, body); Shared.pubOk = (err == null); Shared.pubAt = System.currentTimeMillis(); if (err != null) Shared.log("Дружині: $err") }
     }
 
     // ---------------- Розетки: опит по Wi-Fi, команди від інших телефонів ----------------
@@ -634,7 +635,8 @@ class BridgeService : Service() {
                         if (System.currentTimeMillis() - fs > 5 * 60_000L && failAlerted.add(d.id)) {
                             alert("Немає зв'язку з розеткою: ${d.name}")
                             val tp = topic
-                            thread { Net.publish("$tp-alerts", "Немає зв'язку з розеткою: ${d.name}. Працює за таймером у розетці.", "GridGuard", "high") }
+                            // ntfy має денний ліміт повідомлень з однієї адреси: про обриви розеток шлемо не частіше разу на 3 години
+                            if (System.currentTimeMillis() - lossPubAt > 3 * 3600_000L) { lossPubAt = System.currentTimeMillis(); thread { Net.publish("$tp-alerts", "Немає зв'язку з розеткою: ${d.name} (і, можливо, іншими). Працює за таймером у розетці.", "GridGuard", "high") } }
                         }
                         cloudWanted.add(d.id)
                         if (cloudOn[d.id] != null && sOn[d.id] == null) sOn[d.id] = cloudOn[d.id]!!
@@ -643,7 +645,7 @@ class BridgeService : Service() {
                         sOn[d.id] = (on == "true")
                         cloudOn.remove(d.id)
                         failSince.remove(d.id)
-                        if (failAlerted.remove(d.id)) { val tp = topic; thread { Net.publish("$tp-alerts", "Зв'язок з розеткою ${d.name} відновлено", "GridGuard", "default") } }
+                        failAlerted.remove(d.id)
                         if ((dbgAt["d" + d.id] ?: 0L) == 0L) { dbgAt["d" + d.id] = 1L; Shared.log("DPS ${d.name}: ${TuyaLocal.lastDps[d.id]}") }
                     }
                 } catch (e: Exception) { Shared.log("опит ${d.name}: " + e) }
