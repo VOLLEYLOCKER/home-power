@@ -184,3 +184,109 @@ class HouseView(c: Context) : View(c) {
         postInvalidateOnAnimation()
     }
 }
+
+
+/** Кільце заряду з трьома рядками тексту всередині. */
+class RingView(c: Context) : View(c) {
+    var soc = 0f; var color = 0xFF2FD6A0.toInt()
+    var t1 = ""; var t2 = ""; var t3 = ""; var t2c = 0xFF2FD6A0.toInt()
+    private val d = resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tx = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    override fun onDraw(cv: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        val sw = 11f * d
+        val r = Math.min(w, h) / 2f - sw
+        val rc = RectF(w / 2 - r, h / 2 - r, w / 2 + r, h / 2 + r)
+        p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.strokeCap = Paint.Cap.ROUND
+        p.color = 0xFF232B33.toInt(); cv.drawArc(rc, -90f, 360f, false, p)
+        p.color = color; cv.drawArc(rc, -90f, 360f * soc.coerceIn(0f, 100f) / 100f, false, p)
+        tx.color = Color.WHITE; tx.textSize = 34f * d; cv.drawText(t1, w / 2, h / 2 + 2f * d, tx)
+        tx.color = t2c; tx.textSize = 11f * d; cv.drawText(t2, w / 2, h / 2 + 22f * d, tx)
+        tx.color = 0xFF9AA5B1.toInt(); tx.textSize = 10f * d; cv.drawText(t3, w / 2, h / 2 + 38f * d, tx)
+    }
+}
+
+/** Маленький графік-лінія з заливкою. */
+class SparkView(c: Context) : View(c) {
+    var vals: DoubleArray = DoubleArray(0); var color = 0xFF2FD6A0.toInt()
+    private val d = resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(cv: Canvas) {
+        if (vals.size < 2) return
+        val w = width.toFloat(); val h = height.toFloat()
+        val mx = Math.max(vals.maxOrNull() ?: 1.0, 1.0); val mn = 0.0
+        val path = Path()
+        for (i in vals.indices) {
+            val x = w * i / (vals.size - 1); val y = h - 3f * d - ((vals[i] - mn) / (mx - mn)).toFloat() * (h - 6f * d)
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        val fill = Path(path); fill.lineTo(w, h); fill.lineTo(0f, h); fill.close()
+        p.style = Paint.Style.FILL; p.color = (color and 0x00FFFFFF) or 0x33000000; cv.drawPath(fill, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2f * d; p.color = color; p.strokeJoin = Paint.Join.ROUND; cv.drawPath(path, p)
+    }
+}
+
+/** Схема: мережа → інвертор → батарея, і з інвертора вниз до дому. */
+class FlowView(c: Context) : View(c) {
+    var gridOk = true; var gridV = 0; var soc = 0f
+    var homeW = 0; var passW = 0; var chargeW = 0; var battW = 0
+    private val d = resources.displayMetrics.density
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tx = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    private val GRN = 0xFF2FD6A0.toInt(); private val ORG = 0xFFEF9F27.toInt(); private val GRY = 0xFF9AA5B1.toInt()
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); postInvalidateOnAnimation() }
+
+    private fun seg(cv: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, color: Int, on: Boolean) {
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2.5f * d; p.color = if (on) (color and 0x00FFFFFF) or 0x55000000 else 0x33FFFFFF
+        cv.drawLine(x0, y0, x1, y1, p)
+        if (!on) return
+        p.style = Paint.Style.FILL; p.color = color
+        val len = Math.hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat()
+        val gap = 14f * d; val ph = (System.currentTimeMillis() % 1100L) / 1100f
+        var i = 0
+        while (i < 40) { val f = ((i + ph) * gap) / len; if (f > 1f) break; cv.drawCircle(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, 2.6f * d, p); i++ }
+    }
+    private fun txt(cv: Canvas, t: String, x: Float, y: Float, color: Int, size: Float) { tx.color = color; tx.textSize = size * d; cv.drawText(t, x, y, tx) }
+
+    override fun onDraw(cv: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        val x1 = w * 0.12f; val x2 = w * 0.5f; val x3 = w * 0.88f
+        val y1 = h * 0.2f; val y2 = h * 0.74f
+        val on = if (gridOk) GRN else ORG
+        // ЛЕП
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2f * d; p.color = if (gridOk) GRN else 0xFF5B6672.toInt()
+        cv.drawLine(x1, y1 - 14f * d, x1 - 9f * d, y1 + 14f * d, p); cv.drawLine(x1, y1 - 14f * d, x1 + 9f * d, y1 + 14f * d, p)
+        cv.drawLine(x1 - 7f * d, y1 - 2f * d, x1 + 7f * d, y1 - 2f * d, p); cv.drawLine(x1 - 8f * d, y1 + 7f * d, x1 + 8f * d, y1 + 7f * d, p)
+        txt(cv, "МЕРЕЖА", x1, y1 + 27f * d, GRY, 9f); txt(cv, if (gridOk) "$gridV V" else "немає", x1, y1 + 40f * d, Color.WHITE, 11f)
+        // інвертор
+        val rc = RectF(x2 - 15f * d, y1 - 14f * d, x2 + 15f * d, y1 + 14f * d)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2f * d; p.color = if (gridOk) 0xFF378ADD.toInt() else ORG; cv.drawRoundRect(rc, 6f * d, 6f * d, p)
+        cv.drawLine(rc.left + 4f * d, rc.bottom - 4f * d, rc.right - 4f * d, rc.top + 4f * d, p)
+        txt(cv, "ІНВЕРТОР", x2, y1 + 27f * d, GRY, 9f); txt(cv, fmt(if (gridOk) passW else homeW), x2, y1 + 40f * d, Color.WHITE, 11f)
+        // батарея
+        val br = RectF(x3 - 14f * d, y1 - 8f * d, x3 + 12f * d, y1 + 8f * d)
+        p.style = Paint.Style.STROKE; p.color = GRY; cv.drawRoundRect(br, 3f * d, 3f * d, p)
+        p.style = Paint.Style.FILL; cv.drawRect(br.right, y1 - 3f * d, br.right + 3f * d, y1 + 3f * d, p)
+        p.color = if (soc < 20f) 0xFFE24B4A.toInt() else GRN
+        cv.drawRect(br.left + 2f * d, br.top + 2f * d, br.left + 2f * d + (br.width() - 4f * d) * soc.coerceIn(0f, 100f) / 100f, br.bottom - 2f * d, p)
+        txt(cv, "БАТАРЕЯ", x3, y1 + 27f * d, GRY, 9f); txt(cv, "${soc.toInt()}%", x3, y1 + 40f * d, Color.WHITE, 11f)
+        // дім
+        val hy = y2
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2f * d; p.color = 0xFF378ADD.toInt()
+        val roof = Path().apply { moveTo(x3 - 14f * d, hy - 2f * d); lineTo(x3, hy - 14f * d); lineTo(x3 + 14f * d, hy - 2f * d) }
+        cv.drawPath(roof, p); cv.drawRect(x3 - 10f * d, hy - 2f * d, x3 + 10f * d, hy + 10f * d, p)
+        txt(cv, "БУДИНОК", x3, hy + 24f * d, GRY, 9f); txt(cv, fmt(homeW), x3, hy + 37f * d, Color.WHITE, 11f)
+        // потоки
+        seg(cv, x1 + 14f * d, y1, x2 - 20f * d, y1, GRN, gridOk)
+        if (gridOk && chargeW > 50) seg(cv, x2 + 20f * d, y1, x3 - 20f * d, y1, GRN, true)
+        else if (!gridOk && battW > 0) seg(cv, x3 - 20f * d, y1, x2 + 20f * d, y1, ORG, true)
+        else seg(cv, x2 + 20f * d, y1, x3 - 20f * d, y1, GRY, false)
+        // інвертор → вниз → вправо до дому
+        val ey = hy + 4f * d
+        seg(cv, x2, y1 + 18f * d, x2, ey, on, true)
+        seg(cv, x2, ey, x3 - 18f * d, ey, on, true)
+        postInvalidateOnAnimation()
+    }
+    private fun fmt(w: Int) = if (w >= 1000) "%.2f кВт".format(w / 1000.0).replace('.', ',') else "$w Вт"
+}

@@ -16,6 +16,9 @@ object Shared {
 
     class ChSess(val active: Boolean, val t0: Long, val t1: Long, val s0: Double, val s1: Double, val v0: Double, val v1: Double, val wh: Double, val uah: Double)
     @Volatile var chSess: ChSess? = null
+    @Volatile var tariff: Double = 4.32
+    @Volatile var dayWh: Double = 0.0
+    @Volatile var dayUah: Double = 0.0
 
     @Volatile var status: String = "Не запущено"
     @Volatile var live: Live? = null

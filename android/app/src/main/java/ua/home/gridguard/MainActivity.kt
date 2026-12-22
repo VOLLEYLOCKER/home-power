@@ -250,6 +250,7 @@ class MainActivity : Activity() {
     }
 
     // ================= ГОЛОВНА =================
+    private val homeHist = ArrayList<Double>()
     private fun home(col: LinearLayout) {
         val v = cur()
         if (v == null) {
@@ -264,71 +265,147 @@ class MainActivity : Activity() {
             col.addView(bn, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(8)) })
         }
         val age = now() - v.ts
-        val st = card()
-        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val dot = View(this).apply { background = bg(if (v.ok) GRN else RED, 10) }
-        r.addView(dot, LinearLayout.LayoutParams(dp(11), dp(11)).apply { setMargins(0, 0, dp(8), 0) })
-        r.addView(tv(if (v.ok) "Світло є · ${v.grid.toInt()} V" else "Світла немає · ${v.grid.toInt()} V", 18f, Color.WHITE, true), LinearLayout.LayoutParams(0, -2, 1f))
-        r.addView(tv("оновл. " + SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(v.ts * 1000)), 12f, if (age > 30) RED else SEC))
-        st.addView(r)
-        if (!v.ok && v.outStart > 0) st.addView(tv("Без світла вже " + dur(now() - v.outStart), 13f, RED))
-        val warn = if (viewMode) (if (lanOk()) (if (age > 30) "Станція не відповідає: ${dur(age)} тому" else null) else if (age > 1500) "Дані застарілі: ${dur(age)} тому" else "Через інтернет: оновлюється раз на 10 хв")
-        else (if (age > 10) "Немає зв'язку з модулем (${dur(age)})" else null)
-        if (warn != null) st.addView(tv(warn, 12f, if (age > 30) RED else SEC))
-        col.addView(st)
-
         val sockSum = Shared.socks.sumOf { it.w ?: 0.0 }.toInt()
         val homeW = maxOf(v.p, sockSum)
         val chg = if (v.ok) Shared.chargeW else 0
+        val cap = prefs.getString("cap", "2800")!!.toDoubleOrNull() ?: 2800.0
+        val tar = if (viewMode) Shared.tariff else (prefs.getString("tar", "4.32")!!.replace(',', '.').toDoubleOrNull() ?: 4.32)
+        val GREEN = 0xFF2FD6A0.toInt()
+        homeHist.add(homeW.toDouble()); while (homeHist.size > 60) homeHist.removeAt(0)
 
-        val bc = card()
-        val bv = BatteryView(this).apply { soc = v.soc.toFloat() }
-        bc.addView(bv, LinearLayout.LayoutParams(-1, dp(80)))
-        val sc = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        sc.addView(tv("20,6 V · 0%", 12f, SEC), LinearLayout.LayoutParams(0, -2, 1f))
-        sc.addView(tv("зараз ${fx(v.batt)} V", 12f, Color.WHITE).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
-        sc.addView(tv("24,2 V · 100%", 12f, SEC).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
-        bc.addView(sc, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(4), 0, 0) })
-        // Прогноз від ЖИВОГО споживання: піднялось споживання — час упав, зменшилось — виріс
+        // ---- шапка
+        val hd = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(0), dp(4), dp(8)) }
+        val hl = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        hl.addView(tv("БУДИНОК", 20f, Color.WHITE, true))
+        hl.addView(tv("Must 3.2 кВт · оновл. " + SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(v.ts * 1000)), 12f, if (age > 30) RED else SEC))
+        hd.addView(hl, LinearLayout.LayoutParams(0, -2, 1f))
+        val pill = tv(if (v.ok) (if (chg > 50) "✓ МЕРЕЖА · ЗАРЯДКА · ${v.grid.toInt()}V" else "✓ МЕРЕЖА · ${v.grid.toInt()}V") else "БЕЗ СВІТЛА · РОЗРЯД", 12f, if (v.ok) GREEN else RED, true).apply {
+            background = GradientDrawable().apply { setColor(0x1A000000 or ((if (v.ok) GREEN else RED) and 0x00FFFFFF)); cornerRadius = dp(18).toFloat(); setStroke(dp(1), if (v.ok) GREEN else RED) }
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+        }
+        hd.addView(pill)
+        col.addView(hd)
+        val warn = if (viewMode) (if (lanOk()) (if (age > 30) "Станція не відповідає: ${dur(age)} тому" else null) else if (age > 1500) "Дані застарілі: ${dur(age)} тому" else "Через інтернет: оновлюється раз на 10 хв")
+        else (if (age > 10) "Немає зв'язку з модулем (${dur(age)})" else null)
+        if (warn != null) col.addView(tv(warn, 12f, RED).apply { setPadding(dp(4), 0, 0, dp(6)) })
+        if (!v.ok && v.outStart > 0) col.addView(tv("Без світла вже " + dur(now() - v.outStart), 13f, RED).apply { setPadding(dp(4), 0, 0, dp(6)) })
+
+        // ---- кільце + схема
+        val mc = card()
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val ring = RingView(this).apply {
+            soc = v.soc.toFloat(); color = if (v.soc < 20) RED else GREEN
+            t1 = "${v.soc.toInt()}%"
+            if (v.ok && chg > 50) { t2 = "+" + fx(chg / 1000.0) + " кВт · зарядка"; t2c = GREEN
+                val mins = ((100 - v.soc) / 100.0 * cap / chg * 60).toInt()
+                t3 = if (v.soc >= 99.5) "повна" else "≈ " + dur(mins * 60L) + " до 100%" }
+            else if (!v.ok) { t2 = "−" + fx(homeW / 1000.0) + " кВт · розряд"; t2c = YEL; t3 = "${fx(v.batt)} V" }
+            else { t2 = "резерв"; t2c = SEC; t3 = if (v.soc >= 99.5) "повна" else "${fx(v.batt)} V" }
+        }
+        row.addView(ring, LinearLayout.LayoutParams(dp(150), dp(150)))
+        val fv = FlowView(this).apply {
+            gridOk = v.ok; gridV = v.grid.toInt(); soc = v.soc.toFloat()
+            this.homeW = homeW; passW = homeW + chg; chargeW = chg; battW = if (v.ok) 0 else homeW
+            setOnClickListener { select(2) }
+        }
+        row.addView(fv, LinearLayout.LayoutParams(0, dp(150), 1f))
+        mc.addView(row)
+        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        chips.addView(tv("${fx(v.batt)} В" + (if (v.ok && !viewMode && v.gridA > 0.1) " · ${fx(v.gridA)} А мережа" else "") + " · ${cap.toInt() / 1000.0} кВт·год".replace('.', ','), 11f, Color.WHITE).apply {
+            background = bg(TILE, 14); setPadding(dp(8), dp(4), dp(8), dp(4)) })
+        chips.addView(tv(if (v.ok) "  ● ЖИВЛЕННЯ: ВІД МЕРЕЖІ" + (if (chg > 50) " (зарядка + дім)" else "") else "  ● ЖИВЛЕННЯ: ВІД БАТАРЕЇ", 11f, if (v.ok) GREEN else YEL), LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(6), 0, 0, 0) })
+        mc.addView(chips, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(6), 0, 0) })
+        col.addView(mc)
+
+        // ---- плитки 2×2
+        fun box(title: String): LinearLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = bg(CARD, 14); setPadding(dp(12), dp(10), dp(12), dp(10)) ; addView(tv(title, 11f, SEC)) }
+        val t1 = box("СПОЖИВАННЯ БУДИНКУ")
+        t1.addView(tv(fx(homeW / 1000.0, 2) + " кВт", 22f, Color.WHITE, true))
+        t1.addView(SparkView(this).apply { vals = homeHist.toDoubleArray(); color = GREEN }, LinearLayout.LayoutParams(-1, dp(36)))
+        t1.addView(tv(if (viewMode || Shared.live?.pLoad != 0) "поточне навантаження" else "оцінка за струмом мережі", 11f, SEC))
+        val t2 = box("ВІЛЬНИЙ РЕЗЕРВ")
+        val freeW = (3200 - homeW).coerceAtLeast(0)
+        t2.addView(tv("+" + fx(freeW / 1000.0, 2) + " кВт", 22f, GREEN, true))
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; background = bg(TILE, 4) }
+        bar.addView(View(this).apply { background = bg(GREEN, 4) }, LinearLayout.LayoutParams(0, dp(8), (homeW.coerceIn(1, 3200)).toFloat()))
+        bar.addView(View(this), LinearLayout.LayoutParams(0, dp(8), (3200 - homeW.coerceIn(1, 3200)).toFloat().coerceAtLeast(0.01f)))
+        t2.addView(bar, LinearLayout.LayoutParams(-1, dp(8)).apply { setMargins(0, dp(10), 0, dp(4)) })
+        t2.addView(tv("можна додати до ${fx(3.2)} кВт", 11f, SEC))
         val alwaysW = Shared.socks.filter { !it.cut }.sumOf { it.w ?: 0.0 }
         val loadNow = if (v.ok) homeW + 40.0 else maxOf(v.p.toDouble(), homeW.toDouble())
         val loadLite = alwaysW + 40.0
-        val cap = prefs.getString("cap", "2800")!!.toDoubleOrNull() ?: 2800.0
-        bc.addView(tv("Без світла при ${loadNow.toInt()} Вт вистачить на", 13f, SEC).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(8), 0, 0) })
-        bc.addView(tv("≈ " + dur(Shared.leftMinutes(v.soc, loadNow, cap) * 60L), 24f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
-        bc.addView(tv("до розряду 20,6 V, коли інвертор вимкнеться", 11f, SEC).apply { gravity = Gravity.CENTER })
-        if (v.ok && loadNow - loadLite > 60) bc.addView(tv("Якщо важкі розетки вимкнуться (холодильник, кухня, інвертор ≈ ${loadLite.toInt()} Вт): ≈ " + dur(Shared.leftMinutes(v.soc, loadLite, cap) * 60L), 12f, SEC).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
-        col.addView(bc)
+        val t3 = box("АВТОНОМНІСТЬ")
+        t3.addView(tv(dur(Shared.leftMinutes(v.soc, loadNow, cap) * 60L), 22f, Color.WHITE, true))
+        t3.addView(tv("при поточному ${loadNow.toInt()} Вт", 12f, SEC))
+        t3.addView(tv("до ${dur(Shared.leftMinutes(v.soc, loadLite, cap) * 60L)} при ${loadLite.toInt()} Вт (без важких)", 11f, SEC).apply { setPadding(0, dp(6), 0, 0) })
+        val t4 = box("ВИТРАТИ ТА ТАРИФ")
+        val perH = (homeW + chg) / 1000.0 * tar
+        t4.addView(tv(fx(perH, 2) + " ₴/год", 22f, Color.WHITE, true))
+        t4.addView(tv("сьогодні: " + fx(Shared.dayUah, 2) + " ₴ · " + kwh(Shared.dayWh), 12f, SEC))
+        t4.addView(tv("тариф: " + fx(tar, 2) + " ₴/кВт·год", 11f, SEC).apply { setPadding(0, dp(6), 0, 0) })
+        fun rowOf(x: View, y: View) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(x, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(0, 0, dp(5), 0) })
+            addView(y, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(5), 0, 0, 0) })
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(10)) }
+        }
+        col.addView(rowOf(t1, t2)); col.addView(rowOf(t3, t4))
 
-        // Сесія зарядки: скільки зарядилось, вольт, Вт·год, гривень, часу
+        // ---- сесія зарядки
         val cs = Shared.chSess
         if (cs != null && cs.t0 > 0 && (cs.active || now() - cs.t1 < 6 * 3600)) {
-            val c = card(if (cs.active) "Зарядка зараз" else "Остання зарядка", hm(cs.t0) + (if (!cs.active) " – " + hm(cs.t1) else ""))
+            val c = card(if (cs.active) "ЗАРЯДКА ЗАРАЗ" else "ОСТАННЯ ЗАРЯДКА", hm(cs.t0) + (if (!cs.active) " – " + hm(cs.t1) else ""))
             val dS = cs.s1 - cs.s0
             c.addView(tv((if (dS >= 0) "+" else "") + "${dS.toInt()}%  (${cs.s0.toInt()}% → ${cs.s1.toInt()}%)", 22f, Color.WHITE, true))
             c.addView(grid2(tile("Напруга", fx(cs.v0) + " → " + fx(cs.v1) + " V"), tile("З мережі", if (cs.wh >= 1000) kwh(cs.wh) else "${cs.wh.toInt()} Вт·год")))
-            c.addView(grid2(tile("Вартість", fx(cs.uah, 2) + " грн", null, YEL), tile("Час", dur((if (cs.active) now() else cs.t1) - cs.t0))))
+            c.addView(grid2(tile("Вартість", fx(cs.uah, 2) + " ₴", null, YEL), tile("Час", dur((if (cs.active) now() else cs.t1) - cs.t0))))
             col.addView(c)
         }
 
-        val hc = card()
-        val hv = HouseView(this).apply {
-            gridOk = v.ok; gridV = v.grid.toInt(); soc = v.soc.toFloat()
-            this.homeW = homeW; gridW = homeW + chg; chargeW = chg; battW = if (v.ok) 0 else homeW
-            setOnClickListener { select(2) }
-        }
-        hc.addView(hv, LinearLayout.LayoutParams(-1, dp(210)))
-        col.addView(hc)
-
+        // ---- графік відключень
+        val oc = card("ГРАФІК ВІДКЛЮЧЕНЬ (ДТЕК 17.1)")
+        val last = db.events(now() - 7 * 86400).lastOrNull { it[1] > 0 }
+        val lb = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = bg(TILE, 10); setPadding(dp(10), dp(8), dp(10), dp(8)) }
+        lb.addView(tv("Останнє відключення", 11f, SEC))
+        if (last != null) { lb.addView(tv(hm(last[0]) + " – " + hm(last[1]), 16f, Color.WHITE, true)); lb.addView(tv("тривало " + dur(last[1] - last[0]), 11f, SEC)) }
+        else lb.addView(tv("ще не було", 14f, Color.WHITE, true))
         val nx = Schedule.next(System.currentTimeMillis())
+        val nb = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = bg(0x33EF9F27, 10); setPadding(dp(10), dp(8), dp(10), dp(8)) }
+        nb.addView(tv("Наступне", 11f, YEL))
         if (nx != null) {
-            val c = card("Наступне відключення (ДТЕК 17.1)", "за графіком")
             val n = System.currentTimeMillis()
-            val live = nx[0] <= n
-            c.addView(tv(if (live) "зараз за графіком" else "через " + dur((nx[0] - n) / 1000), 22f, Color.WHITE, true))
-            c.addView(tv("${hm(nx[0] / 1000)} – ${hm(nx[1] / 1000)} · розетки вимкнуться за 5 хв до", 13f, SEC))
-            col.addView(c)
+            nb.addView(tv(hm(nx[0] / 1000) + " – " + hm(nx[1] / 1000), 16f, Color.WHITE, true))
+            nb.addView(tv(if (nx[0] <= n) "зараз за графіком" else "через " + dur((nx[0] - n) / 1000), 11f, YEL))
+        } else nb.addView(tv("немає даних", 14f, Color.WHITE, true))
+        oc.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(lb, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(6), dp(5), 0) })
+            addView(nb, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(5), dp(6), 0, 0) })
+        })
+        col.addView(oc)
+
+        // ---- розетки
+        val rc = card("КЕРУВАННЯ РОЗЕТКАМИ", "усі ›").apply { setOnClickListener { select(2) } }
+        val ss = Shared.socks
+        if (ss.isEmpty()) rc.addView(tv("Чекаю дані розеток…", 12f, SEC))
+        var i = 0
+        while (i < ss.size) {
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(6), 0, 0) } }
+            for (k in 0..1) {
+                val d = ss.getOrNull(i + k)
+                val cell = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = bg(TILE, 10); setPadding(dp(10), dp(8), dp(8), dp(8)) }
+                if (d != null) {
+                    val nm = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    nm.addView(tv(d.name, 12f, if (d.on == null) RED else SEC).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                    nm.addView(tv(if (d.on == null) "зв'язку нема" else if (d.on == true) "${(d.w ?: 0.0).toInt()} Вт" else "0 Вт", 16f, Color.WHITE, true))
+                    cell.addView(nm, LinearLayout.LayoutParams(0, -2, 1f))
+                    cell.addView(Switch(this).apply { isChecked = d.on == true; setOnClickListener { if (viewMode) sendCmd(d.id, isChecked) else hubToggle(d.id, isChecked) } })
+                }
+                line.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(if (k == 1) dp(5) else 0, 0, if (k == 0) dp(5) else 0, 0) })
+            }
+            rc.addView(line); i += 2
         }
+        col.addView(rc)
     }
 
     /** Уся статистика — в «Налаштування → Статистика», з головного екрана прибрана. */
@@ -789,6 +866,8 @@ class MainActivity : Activity() {
             Shared.socks = l; Shared.socksAt = System.currentTimeMillis()
         }
         if (last.has("cw")) Shared.chargeW = last.optInt("cw")
+        if (last.has("tar")) Shared.tariff = last.optDouble("tar", 4.32)
+        if (last.has("dwh")) { Shared.dayWh = last.optDouble("dwh"); Shared.dayUah = last.optDouble("duah") }
         last.optJSONObject("ch")?.let { o -> Shared.chSess = Shared.ChSess(o.optBoolean("a"), o.optLong("t0"), o.optLong("t1"), o.optDouble("s0"), o.optDouble("s1"), o.optDouble("v0"), o.optDouble("v1"), o.optDouble("wh"), o.optDouble("uah")) }
         Shared.remoteErr = ""
     }
