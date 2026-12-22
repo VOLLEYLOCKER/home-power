@@ -200,7 +200,8 @@ class MainActivity : Activity() {
         tabsRow.removeAllViews()
         tabNames().forEachIndexed { i, n ->
             tabsRow.addView(TextView(this).apply {
-                text = n; gravity = Gravity.CENTER; textSize = 12f
+                text = n; gravity = Gravity.CENTER; textSize = 12f; maxLines = 1; setPadding(dp(2), 0, dp(2), 0)
+                if (Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                 setTextColor(if (i == tab) YEL else SEC); typeface = if (i == tab) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 setOnClickListener { select(i) }
             }, LinearLayout.LayoutParams(0, -1, 1f))
@@ -285,7 +286,7 @@ class MainActivity : Activity() {
 
     inner class HomeBridge {
         @android.webkit.JavascriptInterface fun tab(i: Int) { h.post { select(i) } }
-        @android.webkit.JavascriptInterface fun height(px: Int) { h.post { homeWeb?.let { w -> val lp = w.layoutParams; val hh = (px * w.width / 400f).toInt(); if (lp != null && w.width > 0 && Math.abs(lp.height - hh) > 2) { lp.height = hh; w.layoutParams = lp } } } }
+        @android.webkit.JavascriptInterface fun height(px: Int) { h.post { homeWeb?.let { w -> val lp = w.layoutParams; val hh = dp(px); if (lp != null && Math.abs(lp.height - hh) > 2) { lp.height = hh; w.layoutParams = lp } } } }
         @android.webkit.JavascriptInterface fun toggle(id: String, on: Boolean) { h.post { if (viewMode) sendCmd(id, on) else hubToggle(id, on) } }
     }
 
@@ -313,10 +314,10 @@ class MainActivity : Activity() {
         o.put("outDur", if (!v.ok && v.outStart > 0) dur(now() - v.outStart) else "")
         o.put("homeNote", if (viewMode || Shared.live?.pLoad != 0) "поточне навантаження" else "оцінка за струмом мережі")
         o.put("hist", org.json.JSONArray(homeHist))
-        o.put("load", loadNow.toInt()); o.put("autMin", Shared.leftMinutes(v.soc, loadNow, cap)); o.put("autLite", Shared.leftMinutes(v.soc, loadLite, cap)); o.put("liteW", loadLite.toInt())
+        o.put("load", loadNow.toInt()); o.put("autMin", Shared.leftMinutes(v.soc, loadNow, cap)); o.put("autLite", Shared.leftMinutes(v.soc, loadLite, cap)); o.put("liteW", if (alwaysW >= 60) loadLite.toInt() else 0)
         o.put("perH", (homeW + chg) / 1000.0 * tar); o.put("dayUah", Shared.dayUah); o.put("dayWh", Shared.dayWh); o.put("tar", tar)
         val cs = Shared.chSess
-        if (cs != null && cs.t0 > 0 && (cs.active || now() - cs.t1 < 6 * 3600)) {
+        if (cs != null && cs.t0 > 0 && ((cs.active && cs.wh > 5) || (now() - cs.t1 < 6 * 3600 && (cs.wh >= 50 || cs.s1 - cs.s0 >= 1)))) {
             o.put("cs", JSONObject().put("active", cs.active).put("time", hm(cs.t0) + (if (!cs.active) " – " + hm(cs.t1) else ""))
                 .put("ds", cs.s1 - cs.s0).put("s0", cs.s0).put("s1", cs.s1).put("v0", cs.v0).put("v1", cs.v1).put("wh", cs.wh).put("uah", cs.uah)
                 .put("dur", dur((if (cs.active) now() else cs.t1) - cs.t0)))
@@ -351,7 +352,7 @@ class MainActivity : Activity() {
             settings.javaScriptEnabled = true
             settings.allowFileAccess = true
             isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER
-            settings.setSupportZoom(false); settings.builtInZoomControls = false; settings.useWideViewPort = true; settings.loadWithOverviewMode = true; settings.textZoom = 100
+            settings.setSupportZoom(false); settings.builtInZoomControls = false; settings.useWideViewPort = true; settings.loadWithOverviewMode = false; settings.textZoom = 100; setInitialScale(0)
             isLongClickable = false; setOnLongClickListener { true }
             addJavascriptInterface(HomeBridge(), "Android")
             webViewClient = object : android.webkit.WebViewClient() {

@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="uk"><head><meta charset="UTF-8"/>
-<meta name="viewport" content="width=400, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
 <style>
     /* =========================
        CSS VARIABLES & RESET
@@ -51,7 +51,8 @@
     /* =========================
        FIXED 467PX CONTAINER
        ========================= */
-    html,body{width:400px;overflow:hidden;touch-action:pan-y;overscroll-behavior:none}.widget-shell{width:400px;overflow:hidden}
+    html,body{width:100%;overflow:hidden;touch-action:pan-y;overscroll-behavior:none}.widget-shell{width:400px;transform-origin:0 0;overflow:hidden}
+.metric-value{white-space:nowrap}.metric-value{font-size:19px}
 
     .content {
       padding: 8px 6px 14px;
@@ -323,10 +324,11 @@
     }
 
     .soc-power {
-      font-size: 10.5px;
+      font-size: 9.5px;
       font-weight: 700;
       color: var(--mint);
       margin-top: 2px;
+      white-space: nowrap;
     }
 
     .soc-power.discharging {
@@ -756,7 +758,7 @@
 .more{margin-left:auto;font-size:10px;color:var(--text-muted);font-weight:500}
 .meta-line.bad{color:var(--red)}
 </style></head><body>
-<div class="widget-shell"><div class="content">
+<div id="clip" style="width:100%;overflow:hidden;position:relative"><div class="widget-shell" id="shell"><div class="content">
  <header class="header"><div><h1 class="brand-title">БУДИНОК</h1><div class="brand-sub" id="sub"></div></div>
   <div class="header-right"><div id="pill" class="status-pill"></div><div class="meta-line" id="meta"></div></div></header>
 
@@ -798,14 +800,17 @@
 
  <div class="section-title" onclick="Android.tab(2)"><span>🔌</span> КЕРУВАННЯ РОЗЕТКАМИ<span class="more">усі ›</span></div>
  <section class="sockets-grid" id="sk"></section>
-</div></div>
+</div></div></div>
 <script>
 var $=function(i){return document.getElementById(i)};
 function f(x,n){return Number(x).toFixed(n==null?1:n).replace('.',',')}
 function kw(w){return f(w/1000,2)}
-function dur(m){m=Math.max(0,Math.round(m));return m>=60?Math.floor(m/60)+' год '+('0'+(m%60)).slice(-2)+' хв':m+' хв'}
 function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
 var HIST=[];
+function fit(){var sc=window.innerWidth/400,sh=$('shell');sh.style.transform='scale('+sc+')';var h=Math.ceil(sh.offsetHeight*sc)+2;document.body.style.height=h+'px';return h}
+window.addEventListener('resize',function(){Android.height(fit())});
+function sm(a){return a.map(function(v,i){var n=0,t=0;for(var j=Math.max(0,i-2);j<=Math.min(a.length-1,i+2);j++){t+=a[j];n++}return t/n})}
+function dur(m){m=Math.max(0,Math.round(m));if(m>=2880)return Math.round(m/60)+' год';return m>=60?Math.floor(m/60)+' год '+('0'+(m%60)).slice(-2)+' хв':m+' хв'}
 function line(id,mode){var e=$(id);e.setAttribute('class','flow-line-active'+(mode=='amber'?' amber':''));e.style.display=mode?'':'none';e.style.animationDirection=mode=='rev'||mode=='amberrev'?'reverse':'normal'}
 function setData(d){
   var ok=d.ok,soc=Math.max(0,Math.min(100,d.soc)),ch=ok&&d.chg>50;
@@ -840,18 +845,18 @@ function setData(d){
   $('src').textContent=ok?('ЖИВЛЕННЯ: ВІД МЕРЕЖІ'+(ch?' (Зарядка + Транзит)':' (Транзит)')):'ЖИВЛЕННЯ: ВІД БАТАРЕЇ';
   // плитки
   $('home').textContent=kw(d.home)+' кВт';
-  HIST=d.hist&&d.hist.length?d.hist.slice():HIST;while(HIST.length>60)HIST.shift();
+  HIST=d.hist&&d.hist.length?sm(d.hist.slice()):HIST;while(HIST.length>60)HIST.shift();
   var mx=Math.max.apply(null,HIST.concat([1])),pts=HIST.map(function(v,i){return (HIST.length>1?i*180/(HIST.length-1):0).toFixed(1)+','+(28-v/mx*24).toFixed(1)}).join(' ');
   $('spark').innerHTML='<defs><linearGradient id="sf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2ce59b" stop-opacity="0.35"/><stop offset="100%" stop-color="#2ce59b" stop-opacity="0"/></linearGradient></defs><polygon points="0,32 '+pts+' 180,32" fill="url(#sf)"/><polyline points="'+pts+'" fill="none" stroke="#2ce59b" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
   $('homeN').textContent=d.homeNote;
   var fr=Math.max(0,3200-d.home),pc=Math.min(100,d.home/32);
   $('free').textContent='+'+kw(fr)+' кВт';$('free').className='metric-value '+(fr<500?'amber':'mint');
   $('rl').textContent=kw(d.home)+' кВт';$('rf').style.width=pc+'%';$('rf').className='progress-fill'+(pc>80?' high':'');
-  $('rn').textContent=fr>0?'До перевантаження інвертора: +'+kw(fr)+' кВт':'УВАГА: перевантаження';
+  $('rn').textContent=fr>0?'До перевантаження: +'+kw(fr)+' кВт':'УВАГА: перевантаження';
   $('aut').textContent=dur(d.autMin);
   $('autN').textContent='При поточному навантаженні '+kw(d.load)+' кВт';
-  $('autL').textContent='Без важких розеток: '+dur(d.autLite)+' при '+d.liteW+' Вт';
-  $('cost').textContent=f(d.perH,2)+' ₴ / год';
+  $('autL').textContent=d.liteW>=60?'Без важких розеток: '+dur(d.autLite)+' при '+d.liteW+' Вт':'';$('autL').style.display=d.liteW>=60?'':'none';
+  $('cost').textContent=f(d.perH,2)+' ₴/год';
   $('costN').textContent='Сьогодні: '+f(d.dayUah,2)+' ₴ · '+f(d.dayWh/1000,1)+' кВт·год';
   $('tar').textContent='Тариф: '+f(d.tar,2)+' ₴/кВт·год';
   // зарядка
@@ -867,9 +872,9 @@ function setData(d){
   // розетки
   $('sk').innerHTML=(d.socks||[]).map(function(s){
     var bad=s.on===null,lock=!bad&&!s.on&&s.cut&&!ok;
-    var badge=bad?'<span class="lock-badge">нема зв\'язку</span>':(lock?'<span class="lock-badge">🚫 вимкнено на АКБ</span>':'');
+    var badge=bad?'':(lock?'<span class="lock-badge">🚫 вимкнено на АКБ</span>':'');
     return '<div class="socket-card'+(bad||lock?' locked':'')+'" data-id="'+s.id+'" data-on="'+(s.on?1:0)+'"><div class="socket-info"><div class="socket-name">'+esc(s.name)+'</div><div class="socket-watt-row"><span class="socket-watt'+(s.on?'':' off')+'">'+Math.round(s.on?s.w:0)+' Вт</span>'+badge+'</div></div><div class="switch'+(s.on?' on':'')+(bad?' disabled':'')+'"></div></div>'}).join('');
-  setTimeout(function(){Android.height(Math.ceil(document.documentElement.scrollHeight)+2)},60);
+  setTimeout(function(){Android.height(fit())},60);
 }
 var DX=0,DY=0;document.addEventListener('touchstart',function(e){DX=e.touches[0].clientX;DY=e.touches[0].clientY},{passive:true});
 var MOVED=false;document.addEventListener('touchmove',function(e){if(Math.abs(e.touches[0].clientX-DX)>10||Math.abs(e.touches[0].clientY-DY)>10)MOVED=true},{passive:true});document.addEventListener('touchend',function(){setTimeout(function(){MOVED=false},350)},{passive:true});
