@@ -5,6 +5,8 @@ import java.util.Date
 import java.util.Locale
 
 object Shared {
+    /** Станцією може бути ТІЛЬКИ телефон біля інвертора (Galaxy A51). Усі інші пристрої завжди «перегляд»: два телефони-станції ламають Bluetooth і розетки. */
+    fun stationAllowed(): Boolean = android.os.Build.MODEL.uppercase().startsWith("SM-A51")
     class Live(
         val ts: Long, val state: Int, val batt: Double, val inv: Double, val grid: Double,
         val pLoad: Int, val loadPct: Int, val loadA: Double, val gridA: Double

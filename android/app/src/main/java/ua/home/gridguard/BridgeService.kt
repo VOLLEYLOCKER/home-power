@@ -192,11 +192,16 @@ class BridgeService : Service() {
         val n = notif("Запуск…", "main")
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         else startForeground(1, n)
+        if (!Shared.stationAllowed()) {
+            getSharedPreferences("cfg", Context.MODE_PRIVATE).edit().putString("mode", "view").putBoolean("run", false).apply()
+            stopSelf(); return
+        }
         wake = (getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "gridguard:ble").also { it.acquire() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!Shared.stationAllowed()) { stopSelf(); return START_NOT_STICKY }
         val p = getSharedPreferences("cfg", Context.MODE_PRIVATE)
         mac = p.getString("mac", mac)!!.trim().uppercase()
         autoCut = p.getBoolean("autocut", true)

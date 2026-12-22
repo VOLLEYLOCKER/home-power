@@ -179,6 +179,10 @@ class MainActivity : Activity() {
         }
         prefs.getString("crash", null)?.let { Shared.log("ЗБІЙ ПОПЕРЕДНЬОГО ЗАПУСКУ: $it"); prefs.edit().remove("crash").apply() }
         db = Db.get(this)
+        if (!Shared.stationAllowed() && prefs.getString("mode", "hub") != "view") {
+            prefs.edit().putString("mode", "view").putBoolean("run", false).apply()
+            stopService(Intent(this, BridgeService::class.java))
+        }
         viewMode = prefs.getString("mode", "hub") == "view"
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
         body = FrameLayout(this)
@@ -714,7 +718,9 @@ class MainActivity : Activity() {
         if (showStats) statsCards(col)
     }
 
-    private fun save(toView: Boolean) {
+    private fun save(toView0: Boolean) {
+        var toView = toView0
+        if (!toView && !Shared.stationAllowed()) { toView = true; Toast.makeText(this, "Цей телефон не може бути станцією: станція — тільки Galaxy A51 біля інвертора. Увімкнено перегляд.", Toast.LENGTH_LONG).show() }
         val e = prefs.edit().putString("mode", if (toView) "view" else "hub").putString("topic", topicE.text.toString().trim())
         if (!toView && !viewMode) {
             e.putString("tid", idE.text.toString().trim()).putString("tsec", secE.text.toString().trim())
