@@ -759,6 +759,7 @@
 .meta-line.bad{color:var(--red)}
 </style></head><body>
 <div id="clip" style="width:100%;overflow:hidden;position:relative"><div class="widget-shell" id="shell"><div class="content">
+ <div id="lvl" style="display:none;border-radius:12px;padding:10px 12px;font-size:12px;font-weight:700"></div><div id="warn" style="display:none;color:#ef4444;font-size:11px;padding:0 4px"></div>
  <header class="header"><div><h1 class="brand-title">БУДИНОК</h1><div class="brand-sub" id="sub"></div></div>
   <div class="header-right"><div id="pill" class="status-pill"></div><div class="meta-line" id="meta"></div></div></header>
 
@@ -814,12 +815,16 @@ function drawSpark(){
   var d='M'+P[0][0].toFixed(1)+' '+P[0][1].toFixed(1);
   for(var i=0;i<P.length-1;i++){var p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(P.length-1,i+2)];
     d+=' C'+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+' '+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)+' '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+' '+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1)}
-  $('spark').innerHTML='<defs><linearGradient id="sf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2ce59b" stop-opacity="0.35"/><stop offset="100%" stop-color="#2ce59b" stop-opacity="0"/></linearGradient></defs><path d="'+d+' L'+W+' '+H+' L0 '+H+' Z" fill="url(#sf)"/><path d="'+d+'" fill="none" stroke="#2ce59b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
+  setHtml($('spark'),'<defs><linearGradient id="sf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2ce59b" stop-opacity="0.35"/><stop offset="100%" stop-color="#2ce59b" stop-opacity="0"/></linearGradient></defs><path d="'+d+' L'+W+' '+H+' L0 '+H+' Z" fill="url(#sf)"/><path d="'+d+'" fill="none" stroke="#2ce59b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>');
 }
 function sm_old(a){return a.map(function(v,i){var n=0,t=0;for(var j=Math.max(0,i-2);j<=Math.min(a.length-1,i+2);j++){t+=a[j];n++}return t/n})}
 function dur(m){m=Math.max(0,Math.round(m));if(m>=2880)return Math.round(m/60)+' год';return m>=60?Math.floor(m/60)+' год '+('0'+(m%60)).slice(-2)+' хв':m+' хв'}
 function line(id,mode){var e=$(id);e.setAttribute('class','flow-line-active'+(mode=='amber'?' amber':''));e.style.display=mode?'':'none';e.style.animationDirection=mode=='rev'||mode=='amberrev'?'reverse':'normal'}
+function setHtml(el,h){if(el.__h!==h){el.__h=h;el.innerHTML=h}}
+function setTxt(el,t){if(el.textContent!==t)el.textContent=t}
 function setData(d){
+  var w=$('warn');w.style.display=d.warn?'':'none';setTxt(w,d.warn||'');
+  var lv=$('lvl');if(d.lvl>0){lv.style.display='';setTxt(lv,d.lvlText);lv.style.background=d.lvl==3?'#ef4444':d.lvl==2?'#e67e22':'#f0a020';lv.style.color=d.lvl==1?'#000':'#fff'}else lv.style.display='none';
   var ok=d.ok,soc=Math.max(0,Math.min(100,d.soc)),ch=ok&&d.chg>50;
   $('sub').textContent='пристрій Must 3.2 кВт';
   var p=$('pill');p.className='status-pill'+(ok?'':' battery-mode');
@@ -865,17 +870,31 @@ function setData(d){
   var cs=d.cs;if(cs){$('chc').style.display='';$('cht').textContent=(cs.active?'ЗАРЯДКА ЗАРАЗ':'ОСТАННЯ ЗАРЯДКА')+' · '+cs.time;
     $('chv').textContent=(cs.ds>=0?'+':'')+Math.round(cs.ds)+'%  ('+Math.round(cs.s0)+'% → '+Math.round(cs.s1)+'%)';
     var c=function(a,b){return '<div><small>'+a+'</small><b>'+b+'</b></div>'};
-    $('chg').innerHTML=c('Напруга',f(cs.v0)+' → '+f(cs.v1)+' В')+c('З мережі',cs.wh>=1000?f(cs.wh/1000,1)+' кВт·год':Math.round(cs.wh)+' Вт·год')+c('Вартість',f(cs.uah,2)+' ₴')+c('Час',cs.dur)}
+    setHtml($('chg'),c('Напруга',f(cs.v0)+' → '+f(cs.v1)+' В')+c('З мережі',cs.wh>=1000?f(cs.wh/1000,1)+' кВт·год':Math.round(cs.wh)+' Вт·год')+c('Вартість',f(cs.uah,2)+' ₴')+c('Час',cs.dur))}
   else $('chc').style.display='none';
   // відключення
   var l=d.last?('<div class="sched-time">'+d.last.t+'</div><div class="sched-sub">(тривало '+d.last.d+')</div>'):'<div class="sched-time">ще не було</div>';
   var n=d.next?('<div class="sched-time">'+d.next.t+'</div><div class="sched-sub">'+d.next.u+'</div>'):'<div class="sched-time">немає даних</div>';
-  $('o2').innerHTML='<div class="sched-box"><div class="sched-label"><span>◷</span> Останнє відключення:</div>'+l+'</div><div class="sched-box warn"><div class="sched-label"><span>⚠️</span> Наступне:</div>'+n+'</div>';
-  // розетки
-  if(Date.now()-LASTT>2500)$('sk').innerHTML=(d.socks||[]).map(function(s){
-    var unk=s.on===null,lock=!unk&&!s.on&&s.cut&&!ok;
-    var badge=lock?'<span class="lock-badge">🚫 вимкнено на АКБ</span>':(unk?'<span class="lock-badge" style="color:#fbbf24;background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.35)">стан невідомий</span>':'');
-    return '<div class="socket-card'+(lock?' locked':'')+'" data-id="'+s.id+'" data-on="'+(s.on?1:0)+'" data-lock="'+(lock?1:0)+'"><div class="socket-info"><div class="socket-name">'+esc(s.name)+'</div><div class="socket-watt-row"><span class="socket-watt'+(s.on?'':' off')+'">'+(unk?'— Вт':Math.round(s.on?s.w:0)+' Вт')+'</span>'+badge+'</div></div><div class="switch'+(s.on?' on':'')+'"></div></div>'}).join('');
+  setHtml($('o2'),'<div class="sched-box"><div class="sched-label"><span>◷</span> Останнє відключення:</div>'+l+'</div><div class="sched-box warn"><div class="sched-label"><span>⚠️</span> Наступне:</div>'+n+'</div>');
+  // розетки: оновлюємо наявні картки на місці, нові створюємо
+  var box=$('sk'),ids=(d.socks||[]).map(function(x){return x.id});
+  if(Date.now()-LASTT>2500){
+    Array.prototype.slice.call(box.children).forEach(function(c){if(ids.indexOf(c.getAttribute('data-id'))<0)box.removeChild(c)});
+    (d.socks||[]).forEach(function(s,i){
+      var unk=s.on===null,lock=!unk&&!s.on&&s.cut&&!ok;
+      var c=box.querySelector('[data-id="'+s.id+'"]');
+      if(!c){c=document.createElement('div');c.setAttribute('data-id',s.id);c.innerHTML='<div class="socket-info"><div class="socket-name"></div><div class="socket-watt-row"><span class="socket-watt"></span><span class="bd"></span></div></div><div class="switch"></div>';box.appendChild(c)}
+      c.className='socket-card'+(lock?' locked':'');c.style.opacity='';
+      c.setAttribute('data-on',s.on?1:0);c.setAttribute('data-lock',lock?1:0);
+      setTxt(c.querySelector('.socket-name'),s.name);
+      var w=c.querySelector('.socket-watt');setTxt(w,unk?'— Вт':Math.round(s.on?s.w:0)+' Вт');w.className='socket-watt'+(s.on?'':' off');
+      var bd=c.querySelector('.bd');
+      if(lock){bd.className='bd lock-badge';bd.style.cssText='';setTxt(bd,'🚫 вимкнено на АКБ')}
+      else if(unk){bd.className='bd lock-badge';bd.style.cssText='color:#fbbf24;background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.35)';setTxt(bd,'стан невідомий')}
+      else{bd.className='bd';bd.style.cssText='';setTxt(bd,'')}
+      c.querySelector('.switch').className='switch'+(s.on?' on':'');
+    });
+  }
   setTimeout(function(){Android.height(fit())},60);
 }
 var LASTT=0;document.addEventListener('touchstart',function(){LASTT=Date.now()},{passive:true});var DX=0,DY=0;document.addEventListener('touchstart',function(e){DX=e.touches[0].clientX;DY=e.touches[0].clientY},{passive:true});

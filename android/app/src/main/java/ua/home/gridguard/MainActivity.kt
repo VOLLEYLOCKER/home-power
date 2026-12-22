@@ -236,6 +236,11 @@ class MainActivity : Activity() {
     private fun render(force: Boolean) {
         val key = tabKey()
         if (key == "Налаштування" && !force && currentFocus is EditText) return
+        if (!force && key == "Головна" && homeWeb?.isAttachedToWindow == true) {
+            if (viewMode) pollViewer()
+            val vv = cur()
+            if (vv != null) { homeJson = homeJson(vv); if (homeReady) push(); return }
+        }
         if (viewMode) pollViewer()
         val sv = screen
         val keep = if (!force && sv != null) sv.scrollY else 0
@@ -249,7 +254,7 @@ class MainActivity : Activity() {
         val s = ScrollView(this).apply { addView(col, ViewGroup.LayoutParams(-1, -2)); isFillViewport = false }
         body.removeAllViews(); body.addView(s, FrameLayout.LayoutParams(-1, -1))
         screen = s
-        if (keep > 0) s.post { s.scrollTo(0, keep) }
+        if (keep > 0) s.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener { override fun onPreDraw(): Boolean { s.viewTreeObserver.removeOnPreDrawListener(this); s.scrollTo(0, keep); return true } })
     }
 
     private fun openRouter() {
@@ -297,6 +302,12 @@ class MainActivity : Activity() {
             col.addView(tv(if (viewMode) (Shared.remoteErr.ifEmpty { "Жду дані від станції" }) else Shared.status, 13f, SEC))
             return
         }
+        homeJson = homeJson(v)
+        col.addView(webHome(), LinearLayout.LayoutParams(-1, dp(1500)))
+    }
+
+    /** Збирає всі дані головної в JSON. Виклик не чіпає жодних екранних елементів. */
+    private fun homeJson(v: V): String {
         val age = now() - v.ts
         val sockSum = Shared.socks.sumOf { it.w ?: 0.0 }.toInt()
         val homeW = maxOf(v.p, sockSum)
@@ -332,18 +343,12 @@ class MainActivity : Activity() {
         val sa = org.json.JSONArray()
         for (d in Shared.socks) sa.put(JSONObject().put("id", d.id).put("name", d.name).put("cut", d.cut).put("on", if (d.on == null) JSONObject.NULL else d.on).put("w", d.w ?: 0.0))
         o.put("socks", sa)
-        homeJson = o.toString()
-
         val warn = if (viewMode) (if (lanOk()) (if (age > 30) "Станція не відповідає: ${dur(age)} тому" else null) else if (age > 1500) "Дані застарілі: ${dur(age)} тому" else "Через інтернет: оновлюється раз на 10 хв")
         else (if (age > 10) "Немає зв'язку з модулем (${dur(age)})" else null)
-        if (warn != null) col.addView(tv(warn, 12f, RED).apply { setPadding(dp(4), 0, 0, dp(6)) })
+        o.put("warn", warn ?: "")
         val lvl = if (viewMode) Shared.loadLevel(v.p) else Shared.curLoadLevel
-        if (lvl > 0) {
-            val bn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = bg(if (lvl == 3) RED else if (lvl == 2) 0xFFE67E22.toInt() else YEL, 10); setPadding(dp(12), dp(10), dp(12), dp(10)) }
-            bn.addView(tv(Shared.loadText(lvl) + " (${v.p} Вт)", 14f, if (lvl == 1) Color.BLACK else Color.WHITE, true))
-            col.addView(bn, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(8)) })
-        }
-        col.addView(webHome(), LinearLayout.LayoutParams(-1, dp(1500)))
+        o.put("lvl", lvl); o.put("lvlText", if (lvl > 0) Shared.loadText(lvl) + " (${v.p} Вт)" else "")
+        return o.toString()
     }
 
     private fun webHome(): WebView {
