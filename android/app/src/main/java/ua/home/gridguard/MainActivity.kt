@@ -662,6 +662,8 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
         } else if (Updater.available > Updater.version(this)) btn("Оновити до v${Updater.available}") {
             thread { Updater.check(applicationContext, true); h.post { render(true) } }
+         else btn("Перевірити оновлення") {
+            thread { Updater.check(applicationContext, true); h.post { render(true) } }
         }
         if (viewMode) btn("Оновити сервер") { updateStationDialog() }
         if (viewMode) btn("Показати лог сервера") {
