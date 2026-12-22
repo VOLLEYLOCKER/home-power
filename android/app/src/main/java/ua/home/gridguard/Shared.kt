@@ -5,6 +5,7 @@ import java.util.Date
 import java.util.Locale
 
 object Shared {
+    @Volatile var sockUp: String = ""
     /** Станцією може бути ТІЛЬКИ телефон біля інвертора (Galaxy A51). Усі інші пристрої завжди «перегляд»: два телефони-сервера ламають Bluetooth і розетки. */
     fun stationAllowed(): Boolean = android.os.Build.MODEL.uppercase().startsWith("SM-A51")
     class Live(

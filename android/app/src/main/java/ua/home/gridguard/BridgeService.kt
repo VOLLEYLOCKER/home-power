@@ -448,7 +448,7 @@ class BridgeService : Service() {
     private fun onSample(workState: Int, batt: Double, inv: Double, gridV: Double) {
         val names = mapOf(0 to "PowerOn", 1 to "SelfTest", 2 to "OffGrid", 3 to "Grid-Tie", 4 to "Bypass", 5 to "Stop", 6 to "Grid Charging")
         val gname = when (grid) { Grid.OK -> "світло є"; Grid.LOST -> "СВІТЛА НЕМАЄ"; else -> "визначаю" }
-        setStatus("Мережа ${"%.1f".format(gridV)} V — $gname\nРежим: ${names[workState] ?: workState}\nАкумулятор ${"%.1f".format(batt)} V, інвертор ${"%.1f".format(inv)} V")
+        setStatus("Мережа ${"%.1f".format(gridV)} V — $gname\nРежим: ${names[workState] ?: workState}\nАкумулятор ${"%.1f".format(batt)} V, інвертор ${"%.1f".format(inv)} V" + (if (Shared.sockUp.isNotEmpty()) "\nРозетки на зв'язку: ${Shared.sockUp}" else ""))
 
         // Захист від сміття: якщо акумулятор «0 В», дані не вважаємо справжніми.
         if (batt < 8.0) return
@@ -651,6 +651,7 @@ class BridgeService : Service() {
             }
         }
         Shared.socks = Devices.list(this).map { Shared.Sock(it.id, it.name, sOn[it.id], if (sOn[it.id] == true) Shared.watts[it.id] else null, it.cut, Shared.volts[it.id], if (sOn[it.id] == true) Shared.amps[it.id] else null, Shared.kwhs[it.id]) }
+        run { val ds = Devices.list(this); Shared.sockUp = "${ds.count { sOn[it.id] != null }} з ${ds.size}" }
         Shared.socksAt = now
         sampleSocks(now)
     }
