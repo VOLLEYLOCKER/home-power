@@ -270,7 +270,16 @@ class MainActivity : Activity() {
         val js = "(function(){var p=document.querySelector('input[type=password]');if(!p)return;var us=document.querySelectorAll('input[type=text],input[type=email],input:not([type])');var u=us.length?us[0]:null;" +
             "function set(e,v){var s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}" +
             "if(u&&" + JSONObject.quote(u) + ".length)set(u," + JSONObject.quote(u) + ");if(" + JSONObject.quote(pw) + ".length)set(p," + JSONObject.quote(pw) + ")})()"
+        wv.setBackgroundColor(Color.WHITE)
+        val rhost = Uri.parse(url).host ?: ip
         wv.webViewClient = object : android.webkit.WebViewClient() {
+            // роутер має власний самопідписаний сертифікат — пускаємо, але тільки для адреси самого роутера
+            override fun onReceivedSslError(view: WebView?, handler: android.webkit.SslErrorHandler?, error: android.net.http.SslError?) {
+                if (Uri.parse(error?.url ?: "").host == rhost) handler?.proceed() else handler?.cancel()
+            }
+            override fun onReceivedError(view: WebView?, req: android.webkit.WebResourceRequest?, err: android.webkit.WebResourceError?) {
+                if (req?.isForMainFrame == true) view?.loadDataWithBaseURL(null, "<body style='font:16px sans-serif;padding:24px'><b>Роутер не відкрився</b><br><br>${err?.description}<br><br>Адреса: $url<br>Перевір, що телефон у Wi-Fi роутера й адреса вірна (Налаштування → Роутер).</body>", "text/html", "utf-8", null)
+            }
             override fun onPageFinished(view: WebView?, url: String?) {
                 if (pw.isNotEmpty() || u.isNotEmpty()) { view?.evaluateJavascript(js, null); view?.postDelayed({ view.evaluateJavascript(js, null) }, 1500) }
             }
