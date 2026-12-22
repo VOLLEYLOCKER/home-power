@@ -303,7 +303,7 @@ class MainActivity : Activity() {
             o.put("next", JSONObject().put("t", hm(nx[0] / 1000) + " – " + hm(nx[1] / 1000)).put("u", if (nx[0] <= n) "зараз за графіком" else "через " + dur((nx[0] - n) / 1000)))
         }
         val sa = org.json.JSONArray()
-        for (d in Shared.socks) sa.put(JSONObject().put("id", d.id).put("name", d.name).put("on", if (d.on == null) JSONObject.NULL else d.on).put("w", d.w ?: 0.0))
+        for (d in Shared.socks) sa.put(JSONObject().put("id", d.id).put("name", d.name).put("cut", d.cut).put("on", if (d.on == null) JSONObject.NULL else d.on).put("w", d.w ?: 0.0))
         o.put("socks", sa)
         homeJson = o.toString()
 
