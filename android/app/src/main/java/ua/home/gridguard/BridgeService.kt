@@ -99,6 +99,39 @@ class BridgeService : Service() {
     private var lastRawLog = 0L
     private var lastEnf = 0L
     private var lastArm = 0L
+    // --- сесія зарядки
+    private var chOn = false; private var chT0 = 0L; private var chT1 = 0L; private var chS0 = 0.0; private var chV0 = 0.0
+    private var chWh = 0.0; private var chUah = 0.0; private var chLast = 0L; private var chIdle = 0L; private var chSave = 0L
+    private fun price(nowMs: Long): Double {
+        val p = getSharedPreferences("cfg", MODE_PRIVATE)
+        val day = p.getString("tar", "4.32")!!.replace(',', '.').toDoubleOrNull() ?: 4.32
+        val night = p.getString("tarn", "")!!.replace(',', '.').toDoubleOrNull()
+        val hr = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }.get(java.util.Calendar.HOUR_OF_DAY)
+        return if (night != null && (hr >= 23 || hr < 7)) night else day
+    }
+    private fun trackCharge(nowMs: Long, batt: Double) {
+        val w = if (grid == Grid.OK) Shared.chargeW else 0
+        val dt = if (chLast == 0L) 0.0 else ((nowMs - chLast) / 1000.0).coerceIn(0.0, 60.0)
+        chLast = nowMs
+        if (w > 50) {
+            if (!chOn) { chOn = true; chT0 = nowMs / 1000; chS0 = Shared.soc; chV0 = batt; chWh = 0.0; chUah = 0.0 }
+            chIdle = 0
+            val e = w * dt / 3600.0
+            chWh += e; chUah += e / 1000.0 * price(nowMs)
+            chT1 = nowMs / 1000
+        } else if (chOn) {
+            chIdle += dt.toLong()
+            if (chIdle > 180 || grid == Grid.LOST) { chOn = false }
+        }
+        if (chT0 > 0) {
+            Shared.chSess = Shared.ChSess(chOn, chT0, chT1, chS0, Shared.soc, chV0, batt, chWh, chUah)
+            if (nowMs - chSave > 15_000) {
+                chSave = nowMs
+                getSharedPreferences("cfg", MODE_PRIVATE).edit().putString("chs", "$chOn|$chT0|$chT1|$chS0|$chV0|$chWh|$chUah").apply()
+            }
+        }
+    }
+
     private val cdOn = HashSet<String>()           // розетки, де ми поставили таймер
     private val failSince = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val failAlerted = HashSet<String>()
@@ -132,6 +165,10 @@ class BridgeService : Service() {
         cutByApp = p.getBoolean("cutbyapp", false); cutUntil = p.getLong("cutuntil", 0); preCutFor = p.getLong("precutfor", 0)
         synchronized(wasOn) { wasOn.clear(); wasOn.addAll(p.getStringSet("wason", emptySet()) ?: emptySet()) }
         db = Db.get(this)
+        try {
+            val sv = getSharedPreferences("cfg", MODE_PRIVATE).getString("chs", null)?.split("|")
+            if (sv != null && sv.size >= 7) { chT0 = sv[1].toLong(); chT1 = sv[2].toLong(); chS0 = sv[3].toDouble(); chV0 = sv[4].toDouble(); chWh = sv[5].toDouble(); chUah = sv[6].toDouble() }
+        } catch (_: Exception) {}
         try { db.dedupe() } catch (_: Exception) {}
         capWh = p.getString("cap", "2800")!!.toDoubleOrNull() ?: 2800.0
         topic = p.getString("topic", "") ?: ""
@@ -353,6 +390,7 @@ class BridgeService : Service() {
         Shared.soc = if (Shared.soc < 0) raw else Shared.soc * (1 - a) + raw * a
         Shared.loadAvg = if (Shared.loadAvg <= 0) pLoad.toDouble() else Shared.loadAvg * 0.95 + pLoad * 0.05
         aggregate(nowMs, gridV, batt)
+        try { trackCharge(nowMs, batt) } catch (_: Exception) {}
         checkLoad()
 
         if (gridV < 150.0) { lowCnt++; highCnt = 0 }
@@ -427,7 +465,7 @@ class BridgeService : Service() {
         o.put("soc", Math.round(Shared.soc * 10) / 10.0); o.put("p", live.pLoad)
         o.put("left", Shared.leftMinutes(Shared.soc, Shared.loadAvg, capWh))
         o.put("ok", Shared.gridOk != false); o.put("o", Shared.outageStart); o.put("lp", live.loadPct)
-        o.put("socks", buildSocks()); o.put("cw", Shared.chargeW); o.put("ip", localIp()); o.put("tip", tsIp())
+        o.put("socks", buildSocks()); o.put("cw", Shared.chargeW); Shared.chSess?.let { cs -> o.put("ch", JSONObject().put("a", cs.active).put("t0", cs.t0).put("t1", cs.t1).put("s0", cs.s0).put("s1", cs.s1).put("v0", cs.v0).put("v1", cs.v1).put("wh", cs.wh).put("uah", cs.uah)) }; o.put("ip", localIp()); o.put("tip", tsIp())
         o.put("ver", Updater.version(this)); o.put("us", Updater.stage); o.put("up", Updater.pct)
         return o
     }

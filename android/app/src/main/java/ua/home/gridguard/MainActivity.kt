@@ -289,15 +289,27 @@ class MainActivity : Activity() {
         sc.addView(tv("зараз ${fx(v.batt)} V", 12f, Color.WHITE).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
         sc.addView(tv("24,2 V · 100%", 12f, SEC).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f))
         bc.addView(sc, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(4), 0, 0) })
-        // Прогноз: без світла важкі розетки вимкнені, живуть холодильник, кухня й сам інвертор
+        // Прогноз від ЖИВОГО споживання: піднялось споживання — час упав, зменшилось — виріс
         val alwaysW = Shared.socks.filter { !it.cut }.sumOf { it.w ?: 0.0 }
-        val fcW = if (v.ok) alwaysW + 40.0 else maxOf(v.p.toDouble(), alwaysW + 40.0)
+        val loadNow = if (v.ok) homeW + 40.0 else maxOf(v.p.toDouble(), homeW.toDouble())
+        val loadLite = alwaysW + 40.0
         val cap = prefs.getString("cap", "2800")!!.toDoubleOrNull() ?: 2800.0
-        val left = Shared.leftMinutes(v.soc, fcW, cap)
-        bc.addView(tv("Без світла вистачить ще", 13f, SEC).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(8), 0, 0) })
-        bc.addView(tv("≈ " + dur(left * 60L), 24f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
-        bc.addView(tv("при ≈ ${fcW.toInt()} Вт: холодильник, кухня, інвертор", 11f, SEC).apply { gravity = Gravity.CENTER })
+        bc.addView(tv("Без світла при ${loadNow.toInt()} Вт вистачить на", 13f, SEC).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(8), 0, 0) })
+        bc.addView(tv("≈ " + dur(Shared.leftMinutes(v.soc, loadNow, cap) * 60L), 24f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
+        bc.addView(tv("до розряду 20,6 V, коли інвертор вимкнеться", 11f, SEC).apply { gravity = Gravity.CENTER })
+        if (v.ok && loadNow - loadLite > 60) bc.addView(tv("Якщо важкі розетки вимкнуться (холодильник, кухня, інвертор ≈ ${loadLite.toInt()} Вт): ≈ " + dur(Shared.leftMinutes(v.soc, loadLite, cap) * 60L), 12f, SEC).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
         col.addView(bc)
+
+        // Сесія зарядки: скільки зарядилось, вольт, Вт·год, гривень, часу
+        val cs = Shared.chSess
+        if (cs != null && cs.t0 > 0 && (cs.active || now() - cs.t1 < 6 * 3600)) {
+            val c = card(if (cs.active) "Зарядка зараз" else "Остання зарядка", hm(cs.t0) + (if (!cs.active) " – " + hm(cs.t1) else ""))
+            val dS = cs.s1 - cs.s0
+            c.addView(tv((if (dS >= 0) "+" else "") + "${dS.toInt()}%  (${cs.s0.toInt()}% → ${cs.s1.toInt()}%)", 22f, Color.WHITE, true))
+            c.addView(grid2(tile("Напруга", fx(cs.v0) + " → " + fx(cs.v1) + " V"), tile("З мережі", if (cs.wh >= 1000) kwh(cs.wh) else "${cs.wh.toInt()} Вт·год")))
+            c.addView(grid2(tile("Вартість", fx(cs.uah, 2) + " грн", null, YEL), tile("Час", dur((if (cs.active) now() else cs.t1) - cs.t0))))
+            col.addView(c)
+        }
 
         val hc = card()
         val hv = HouseView(this).apply {
@@ -305,7 +317,7 @@ class MainActivity : Activity() {
             this.homeW = homeW; gridW = homeW + chg; chargeW = chg; battW = if (v.ok) 0 else homeW
             setOnClickListener { select(2) }
         }
-        hc.addView(hv, LinearLayout.LayoutParams(-1, dp(170)))
+        hc.addView(hv, LinearLayout.LayoutParams(-1, dp(210)))
         col.addView(hc)
 
         val nx = Schedule.next(System.currentTimeMillis())
@@ -545,6 +557,7 @@ class MainActivity : Activity() {
 
     // ================= НАЛАШТУВАННЯ =================
     private lateinit var idE: EditText; private lateinit var secE: EditText; private lateinit var macE: EditText
+    private lateinit var tarE: EditText; private lateinit var tarnE: EditText
     private lateinit var capE: EditText; private lateinit var topicE: EditText; private lateinit var cutC: CheckBox
 
     private fun field(col: LinearLayout, label: String, value: String, pass: Boolean = false): EditText {
@@ -568,6 +581,8 @@ class MainActivity : Activity() {
             secE = field(c, "Tuya Access Secret", prefs.getString("tsec", "")!!, true)
             macE = field(c, "Bluetooth-адреса модуля", prefs.getString("mac", "E8:88:6C:53:13:21")!!)
             capE = field(c, "Ємність батарей, Вт·год (для часу залишку)", prefs.getString("cap", "2800")!!)
+            tarE = field(c, "Тариф, грн/кВт·год (зараз для населення 4,32)", prefs.getString("tar", "4.32")!!)
+            tarnE = field(c, "Нічний тариф 23:00–07:00, грн (лише з двозонним лічильником; порожньо — як денний)", prefs.getString("tarn", "")!!)
             cutC = CheckBox(this).apply { text = "Вимикати розетки, коли зникає світло"; setTextColor(Color.WHITE); isChecked = prefs.getBoolean("autocut", true) }
             c.addView(cutC)
         }
@@ -635,7 +650,7 @@ class MainActivity : Activity() {
         val e = prefs.edit().putString("mode", if (toView) "view" else "hub").putString("topic", topicE.text.toString().trim())
         if (!toView && !viewMode) {
             e.putString("tid", idE.text.toString().trim()).putString("tsec", secE.text.toString().trim())
-                .putString("mac", macE.text.toString().trim()).putString("cap", capE.text.toString().trim())
+                .putString("mac", macE.text.toString().trim()).putString("cap", capE.text.toString().trim()).putString("tar", tarE.text.toString().trim()).putString("tarn", tarnE.text.toString().trim())
                 .putBoolean("autocut", cutC.isChecked).putBoolean("run", true)
         }
         e.apply()
@@ -774,6 +789,7 @@ class MainActivity : Activity() {
             Shared.socks = l; Shared.socksAt = System.currentTimeMillis()
         }
         if (last.has("cw")) Shared.chargeW = last.optInt("cw")
+        last.optJSONObject("ch")?.let { o -> Shared.chSess = Shared.ChSess(o.optBoolean("a"), o.optLong("t0"), o.optLong("t1"), o.optDouble("s0"), o.optDouble("s1"), o.optDouble("v0"), o.optDouble("v1"), o.optDouble("wh"), o.optDouble("uah")) }
         Shared.remoteErr = ""
     }
 

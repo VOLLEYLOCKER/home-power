@@ -14,6 +14,9 @@ object Shared {
     class Remote(val ts: Long, val grid: Double, val batt: Double, val soc: Double, val pLoad: Int,
                  val leftMin: Int, val gridOk: Boolean, val outageStart: Long, val loadPct: Int)
 
+    class ChSess(val active: Boolean, val t0: Long, val t1: Long, val s0: Double, val s1: Double, val v0: Double, val v1: Double, val wh: Double, val uah: Double)
+    @Volatile var chSess: ChSess? = null
+
     @Volatile var status: String = "Не запущено"
     @Volatile var live: Live? = null
     @Volatile var gridOk: Boolean? = null

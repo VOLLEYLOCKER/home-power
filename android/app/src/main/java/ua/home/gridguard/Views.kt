@@ -93,80 +93,94 @@ class ChartView(c: Context) : View(c) {
 }
 
 
-/** Будиночок: опора (світлодіод горить, коли є світло) → дім ← → батарея. Лінії живі: точки біжать у бік потоку. */
+/** Схема: ЛЕП (світлодіод) → інвертор → дім; батарея під інвертором. Точки біжать у бік потоку. */
 class HouseView(c: Context) : View(c) {
     var gridOk = true; var gridV = 0; var soc = 0f
     var homeW = 0; var gridW = 0; var chargeW = 0; var battW = 0
     private val d = resources.displayMetrics.density
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tx = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+    private val GRN = 0xFF63D02A.toInt(); private val ORG = 0xFFEF9F27.toInt(); private val GRY = 0xFF9AA5B1.toInt()
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); postInvalidateOnAnimation() }
 
-    private fun flow(cv: Canvas, x0: Float, x1: Float, y: Float, color: Int, active: Boolean) {
+    private fun flow(cv: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, color: Int, active: Boolean) {
         p.style = Paint.Style.STROKE; p.strokeWidth = 3f * d; p.color = if (active) (color and 0x00FFFFFF) or 0x55000000 else 0x33FFFFFF
-        cv.drawLine(x0, y, x1, y, p)
+        cv.drawLine(x0, y0, x1, y1, p)
         if (!active) return
         p.style = Paint.Style.FILL; p.color = color
-        val len = x1 - x0; val gap = 22f * d
-        val ph = (System.currentTimeMillis() % 1400L) / 1400f
+        val len = Math.hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat()
+        val gap = 20f * d
+        val ph = (System.currentTimeMillis() % 1300L) / 1300f
         var i = 0
         while (i < 60) {
-            val f = ((i + ph) * gap) / Math.abs(len)
+            val f = ((i + ph) * gap) / len
             if (f > 1f) break
-            cv.drawCircle(x0 + len * f, y, 3.2f * d, p)
+            cv.drawCircle(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, 3.2f * d, p)
             i++
         }
     }
 
+    private fun label(cv: Canvas, t: String, x: Float, y: Float, color: Int, size: Float = 12f) {
+        tx.color = color; tx.textSize = size * d; cv.drawText(t, x, y, tx)
+    }
+
     override fun onDraw(cv: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
-        val cy = h * 0.52f
-        val px = w * 0.11f; val hx = w * 0.5f; val bx = w * 0.89f
-        // --- опора
+        val px = w * 0.10f; val ix = w * 0.5f; val hx = w * 0.90f
+        val y1 = h * 0.34f; val y2 = h * 0.82f
+        // --- ЛЕП
         p.style = Paint.Style.STROKE; p.strokeWidth = 2.2f * d; p.color = if (gridOk) 0xFFD8DEE4.toInt() else 0xFF5B6672.toInt()
-        val top = cy - 46f * d; val bot = cy + 36f * d
-        cv.drawLine(px, top, px - 16f * d, bot, p); cv.drawLine(px, top, px + 16f * d, bot, p)
-        cv.drawLine(px - 11f * d, cy + 4f * d, px + 11f * d, cy + 4f * d, p)
-        cv.drawLine(px - 14f * d, cy + 22f * d, px + 14f * d, cy + 22f * d, p)
-        cv.drawLine(px - 14f * d, top + 14f * d, px + 14f * d, top + 14f * d, p)
-        // світлодіод
-        val led = if (gridOk) 0xFF63D02A.toInt() else 0xFFE24B4A.toInt()
+        val top = y1 - 40f * d; val bot = y1 + 34f * d
+        cv.drawLine(px, top, px - 15f * d, bot, p); cv.drawLine(px, top, px + 15f * d, bot, p)
+        cv.drawLine(px - 10f * d, y1 + 2f * d, px + 10f * d, y1 + 2f * d, p)
+        cv.drawLine(px - 13f * d, y1 + 20f * d, px + 13f * d, y1 + 20f * d, p)
+        cv.drawLine(px - 13f * d, top + 12f * d, px + 13f * d, top + 12f * d, p)
+        val led = if (gridOk) GRN else 0xFFE24B4A.toInt()
         val pulse = 0.5f + 0.5f * Math.sin(System.currentTimeMillis() / 350.0).toFloat()
         p.style = Paint.Style.FILL; p.color = (led and 0x00FFFFFF) or ((40 + 60 * pulse).toInt() shl 24)
         cv.drawCircle(px, top - 4f * d, 12f * d, p)
         p.color = led; cv.drawCircle(px, top - 4f * d, 5.5f * d, p)
-        tx.color = Color.WHITE; tx.textSize = 13f * d
-        cv.drawText(if (gridOk) "$gridV V" else "немає", px, bot + 18f * d, tx)
-        if (gridOk) { tx.textSize = 11f * d; tx.color = 0xFF9AA5B1.toInt(); cv.drawText("$gridW Вт", px, bot + 33f * d, tx) }
+        label(cv, if (gridOk) "$gridV V" else "немає", px, bot + 17f * d, Color.WHITE, 13f)
+        // --- інвертор
+        val iw = 30f * d; val ih = 26f * d
+        val ir = RectF(ix - iw, y1 - ih, ix + iw, y1 + ih)
+        p.style = Paint.Style.FILL; p.color = 0xFF232B33.toInt(); cv.drawRoundRect(ir, 10f * d, 10f * d, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2f * d; p.color = if (gridOk) 0xFF378ADD.toInt() else ORG; cv.drawRoundRect(ir, 10f * d, 10f * d, p)
+        label(cv, "~ = ~", ix, y1 + 2f * d, Color.WHITE, 15f)
+        label(cv, "інвертор", ix, y1 + ih + 14f * d, GRY, 11f)
         // --- дім
-        val hw = 46f * d
-        val roof = Path().apply { moveTo(hx - hw - 6f * d, cy - 8f * d); lineTo(hx, cy - 52f * d); lineTo(hx + hw + 6f * d, cy - 8f * d); close() }
-        p.style = Paint.Style.FILL; p.color = 0xFF232B33.toInt(); cv.drawPath(roof, p)
-        p.color = 0xFF2C363F.toInt(); cv.drawRect(hx - hw, cy - 8f * d, hx + hw, cy + 40f * d, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2f * d; p.color = if (gridOk) 0xFF378ADD.toInt() else 0xFFEF9F27.toInt()
-        cv.drawPath(roof, p); cv.drawRect(hx - hw, cy - 8f * d, hx + hw, cy + 40f * d, p)
-        tx.color = Color.WHITE; tx.textSize = 17f * d
-        cv.drawText("≈ $homeW Вт", hx, cy + 14f * d, tx)
-        tx.textSize = 11f * d; tx.color = 0xFF9AA5B1.toInt(); cv.drawText("дім · натисни", hx, cy + 31f * d, tx)
-        // --- батарея
-        val bw = 30f * d; val bh = 62f * d
-        val br = RectF(bx - bw / 2, cy - bh / 2 - 4f * d, bx + bw / 2, cy + bh / 2 - 4f * d)
-        p.style = Paint.Style.FILL; p.color = 0xFF232B33.toInt(); cv.drawRoundRect(br, 6f * d, 6f * d, p)
-        val fh = br.height() * soc.coerceIn(0f, 100f) / 100f
-        p.color = if (soc < 20f) 0xFFE24B4A.toInt() else 0xFFEF9F27.toInt()
-        cv.drawRoundRect(RectF(br.left, br.bottom - fh, br.right, br.bottom), 6f * d, 6f * d, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2f * d; p.color = 0xFF9AA5B1.toInt(); cv.drawRoundRect(br, 6f * d, 6f * d, p)
-        p.style = Paint.Style.FILL; cv.drawRect(bx - 8f * d, br.top - 4f * d, bx + 8f * d, br.top, p)
-        tx.color = Color.WHITE; tx.textSize = 13f * d; cv.drawText("${soc.toInt()}%", bx, br.bottom + 18f * d, tx)
-        val bl = when { gridOk && chargeW > 50 -> "+$chargeW Вт"; !gridOk && battW > 0 -> "−$battW Вт"; else -> "резерв" }
-        tx.textSize = 11f * d; tx.color = if (gridOk && chargeW > 50) 0xFF63D02A.toInt() else if (!gridOk) 0xFFEF9F27.toInt() else 0xFF9AA5B1.toInt()
-        cv.drawText(bl, bx, br.bottom + 33f * d, tx)
+        val hw = 30f * d
+        val roof = Path().apply { moveTo(hx - hw - 5f * d, y1 - 4f * d); lineTo(hx, y1 - 34f * d); lineTo(hx + hw + 5f * d, y1 - 4f * d); close() }
+        p.style = Paint.Style.FILL; p.color = 0xFF2C363F.toInt(); cv.drawPath(roof, p); cv.drawRect(hx - hw, y1 - 4f * d, hx + hw, y1 + 26f * d, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2f * d; p.color = 0xFF378ADD.toInt(); cv.drawPath(roof, p); cv.drawRect(hx - hw, y1 - 4f * d, hx + hw, y1 + 26f * d, p)
+        label(cv, "≈ $homeW Вт", hx, y1 + 16f * d, Color.WHITE, 12f)
+        label(cv, "дім", hx, y1 + 42f * d, GRY, 11f)
+        // --- батарея під інвертором
+        val bw = 46f * d; val bh = 24f * d
+        val br = RectF(ix - bw, y2 - bh / 2, ix + bw, y2 + bh / 2)
+        p.style = Paint.Style.FILL; p.color = 0xFF232B33.toInt(); cv.drawRoundRect(br, 7f * d, 7f * d, p)
+        p.color = if (soc < 20f) 0xFFE24B4A.toInt() else ORG
+        cv.drawRoundRect(RectF(br.left, br.top, br.left + br.width() * soc.coerceIn(0f, 100f) / 100f, br.bottom), 7f * d, 7f * d, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2f * d; p.color = GRY; cv.drawRoundRect(br, 7f * d, 7f * d, p)
+        p.style = Paint.Style.FILL; cv.drawRect(br.right, y2 - 6f * d, br.right + 4f * d, y2 + 6f * d, p)
+        label(cv, "${soc.toInt()}%", ix, y2 + 5f * d, Color.WHITE, 13f)
         // --- потоки
-        flow(cv, px + 22f * d, hx - hw - 10f * d, cy + 18f * d, 0xFF63D02A.toInt(), gridOk)
-        if (gridOk && chargeW > 50) flow(cv, hx + hw + 10f * d, bx - bw / 2 - 8f * d, cy + 18f * d, 0xFF63D02A.toInt(), true)
-        else if (!gridOk && battW > 0) flow(cv, bx - bw / 2 - 8f * d, hx + hw + 10f * d, cy + 18f * d, 0xFFEF9F27.toInt(), true)
-        else flow(cv, hx + hw + 10f * d, bx - bw / 2 - 8f * d, cy + 18f * d, 0xFF9AA5B1.toInt(), false)
+        flow(cv, px + 24f * d, y1, ix - iw - 4f * d, y1, GRN, gridOk)
+        if (gridOk) label(cv, "$gridW Вт", (px + 24f * d + ix - iw) / 2, y1 - 10f * d, GRN, 12f)
+        flow(cv, ix + iw + 4f * d, y1, hx - hw - 8f * d, y1, if (gridOk) GRN else ORG, true)
+        label(cv, "$homeW Вт", (ix + iw + hx - hw) / 2, y1 - 10f * d, if (gridOk) GRN else ORG, 12f)
+        val vy0 = y1 + ih + 18f * d; val vy1 = y2 - bh / 2 - 4f * d
+        if (gridOk && chargeW > 50) {
+            flow(cv, ix, vy0, ix, vy1, GRN, true)
+            label(cv, "+$chargeW Вт", ix + 46f * d, (vy0 + vy1) / 2 + 4f * d, GRN, 12f)
+        } else if (!gridOk && battW > 0) {
+            flow(cv, ix, vy1, ix, vy0, ORG, true)
+            label(cv, "−$battW Вт", ix + 46f * d, (vy0 + vy1) / 2 + 4f * d, ORG, 12f)
+        } else {
+            flow(cv, ix, vy0, ix, vy1, GRY, false)
+            label(cv, "резерв", ix + 40f * d, (vy0 + vy1) / 2 + 4f * d, GRY, 11f)
+        }
         postInvalidateOnAnimation()
     }
 }
