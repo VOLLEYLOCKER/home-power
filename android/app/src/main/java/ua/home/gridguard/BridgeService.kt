@@ -167,6 +167,7 @@ class BridgeService : Service() {
             Shared.log("Хмара Tuya: стан ${m.size} з ${ids.size} розеток, всього запитів ${tu.cloudCalls}")
         }
     }
+    private val enfAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val cloudAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val cloudOn = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val failSince = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -528,6 +529,7 @@ class BridgeService : Service() {
     private var wfAt = 0L; private var wfLast = ""; private var wfLogAt = 0L
     /** Раз на хвилину: на якому діапазоні станція, який сигнал, чи видно роутер, скільки розеток на зв'язку. */
     private var routerProbed = false
+    private var ipLogAt = 0L
     /** Одноразово: дивимось, що за роутер (сторінка входу), і пишемо в журнал — лише читання, нічого не змінюємо. */
     private fun probeRouter(gw: String) {
         for (u in listOf("http://$gw/", "https://$gw/")) {
@@ -568,6 +570,8 @@ class BridgeService : Service() {
                 val up = devs.count { sOn[it.id] != null }
                 val txt = "Wi-Fi станції: $band, канал $ch, $rssi дБм, роутер ${if (gwOk) "відповідає" else "НЕ відповідає"}, розеток на зв'язку $up з ${devs.size}"
                 Shared.wifiInfo = txt; Shared.routerGw = gw
+                if (System.currentTimeMillis() - ipLogAt > 600_000L) { ipLogAt = System.currentTimeMillis()
+                    Shared.log("IP розеток: " + Devices.list(this).joinToString("; ") { it.name + " " + (TuyaLocal.ipOf(it.id) ?: "немає") }) }
                 if (gw.isNotEmpty() && gwOk && !routerProbed) { routerProbed = true; probeRouter(gw) }
                 val key = "$band$gwOk$up"
                 if (key != wfLast || System.currentTimeMillis() - wfLogAt > 600_000L) { wfLast = key; wfLogAt = System.currentTimeMillis(); Shared.log(txt) }
@@ -857,7 +861,8 @@ class BridgeService : Service() {
         lastEnf = now
         val t = tuya ?: return
         for (d in Devices.list(this).filter { it.cut }) {
-            if (sOn[d.id] == true) {
+            if (sOn[d.id] == true && now - (enfAt[d.id] ?: 0L) > 120_000L) {
+                enfAt[d.id] = now
                 Shared.log("Світла нема, а ${d.name} увімкнена — вимикаю")
                 synchronized(wasOn) { cutOk.remove(d.id) }
                 cutByApp = true

@@ -17,6 +17,7 @@ object TuyaLocal {
     @Volatile var wifiNet: android.net.Network? = null
     @JvmStatic fun bind(s: java.net.Socket) { try { wifiNet?.bindSocket(s) } catch (_: Exception) {} }
     @JvmStatic fun bind(s: DatagramSocket) { try { wifiNet?.bindSocket(s) } catch (_: Exception) {} }
+    fun ipOf(id: String): String? = loadCache(id)?.first
     fun watchWifi(c: Context) {
         try {
             val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
