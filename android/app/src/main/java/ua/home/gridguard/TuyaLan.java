@@ -126,6 +126,8 @@ public final class TuyaLan implements Closeable {
     private static boolean noHeaderCmd(int c) { return c == 0x0a || c == 0x10 || c == 0x12 || c == 0x09 || c == 3 || c == 4 || c == 5 || c == 0x40; }
 
     private void send(int cmd, byte[] payload) throws Exception {
+        // на відкритому з'єднанні розетка могла раніше прислати свої повідомлення — відкидаємо їх, щоб не сплутати відповідь
+        try { int n; byte[] junk = new byte[1024]; while ((n = in.available()) > 0) { if (in.read(junk, 0, Math.min(n, junk.length)) < 0) break; } } catch (IOException ignored) {}
         out.write(encode(cmd, payload));
         out.flush();
     }

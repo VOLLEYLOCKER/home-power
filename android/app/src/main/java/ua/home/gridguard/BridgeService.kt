@@ -99,6 +99,11 @@ class BridgeService : Service() {
     private var lastRawLog = 0L
     private var lastEnf = 0L
     private var lastArm = 0L
+    // --- сторож зв'язку з інвертором: без даних від нього сервер не бачить, що світло зникло
+    private var lastDataAt = 0L
+    private var startedAt = 0L
+    private var lastKick = 0L
+    private var noDataAlerted = false
     // --- сесія зарядки
     private var chOn = false; private var chT0 = 0L; private var chT1 = 0L; private var chS0 = 0.0; private var chV0 = 0.0
     private var chWh = 0.0; private var chUah = 0.0; private var chLast = 0L; private var chIdle = 0L; private var chSave = 0L
@@ -345,10 +350,29 @@ class BridgeService : Service() {
 
     private val tick = object : Runnable {
         override fun run() {
+            try { watchInverter() } catch (e: Exception) { Shared.log("сторож: " + e.message) }
             try { poll() } catch (e: Exception) { Shared.log("poll: " + e.message) }
             try { pollSocks() } catch (e: Exception) { Shared.log("розетки: " + e.message) }
             try { scheduleCheck(System.currentTimeMillis()) } catch (e: Exception) { Shared.log("графік: " + e.message) }
             h.postDelayed(this, 1000)
+        }
+    }
+
+    /** Якщо від інвертора 40 с немає даних — перепідключаємо Bluetooth (навіть якщо з'єднання «зависло» без помилки).
+     *  Якщо даних немає 2 хв — сповіщення: у цей час сервер не помітить, що світло зникло. */
+    private fun watchInverter() {
+        val now = System.currentTimeMillis()
+        if (startedAt == 0L) startedAt = now
+        val since = if (lastDataAt > 0) lastDataAt else startedAt
+        if (now - since > 40_000 && now - lastKick > 40_000) {
+            lastKick = now
+            reconnectLater("Від інвертора ${(now - since) / 1000} с немає даних — перепідключаю Bluetooth")
+        }
+        if (now - since > 120_000 && !noDataAlerted) {
+            noDataAlerted = true
+            alert("Сервер не бачить інвертор — зникнення світла зараз не помітить")
+            val tp = topic
+            thread { Net.publish("$tp-alerts", "Сервер ${(now - since) / 60000} хв не отримує даних від інвертора (Bluetooth). Поки так — він не помітить, що світло зникло, і не вимкне розетки.", "GridGuard", "high") }
         }
     }
 
@@ -391,6 +415,8 @@ class BridgeService : Service() {
         rx.reset()
         waiting = false
         fails = 0
+        lastDataAt = System.currentTimeMillis()
+        if (noDataAlerted) { noDataAlerted = false; Shared.log("Зв'язок з інвертором відновлено"); val tp = topic; thread { Net.publish("$tp-alerts", "Сервер знову бачить інвертор", "GridGuard", "default") } }
         if (curStart == 25201) onSample(regs[0], regs[4] / 10.0, regs[5] / 10.0, regs[6] / 10.0)
         else {
             gridA = regs[0] / 10.0; loadA = regs[1] / 10.0
@@ -773,11 +799,9 @@ class BridgeService : Service() {
         publish()
         getSharedPreferences("cfg", MODE_PRIVATE).edit().remove("rplan").apply()
         alert("Світло зникло")
-        val t = tuya
         if (!autoCut) { Shared.log("Автовимкнення вимкнено в налаштуваннях"); return }
-        if (t == null) { Shared.log("Немає ключів Tuya — розетки не вимикаю"); return }
         cutByApp = true
-        for (d in Devices.list(this).filter { it.cut }) cutWithRetry(t, d, 0)
+        for (d in Devices.list(this).filter { it.cut }) cutWithRetry(d, 0)
     }
 
     private fun saveCutState() {
@@ -785,11 +809,12 @@ class BridgeService : Service() {
             .putBoolean("cutbyapp", cutByApp).putStringSet("wason", HashSet(wasOn)).putLong("cutuntil", cutUntil).putLong("precutfor", preCutFor).apply()
     }
 
-    /** Вимикає розетку; якщо не вдалось (offline) — повторює через 1, 3 і 8 хв, поки триває відключення. */
-    private fun cutWithRetry(t: Tuya, d: Devices.Dev, attempt: Int) {
+    /** Вимикає розетку лише по Wi-Fi (хмару не чіпаємо); якщо не вдалось — повторює через 15 с, 30 с, далі щохвилини, поки триває відключення. */
+    private fun cutWithRetry(d: Devices.Dev, attempt: Int) {
         thread {
             synchronized(wasOn) { if (cutOk.contains(d.id)) return@thread }
-            val before: Boolean? = if (attempt == 0 && TuyaLocal.hasKey(d.id)) try { t.getSwitch(d.id) } catch (_: Exception) { null } else null
+            if (!TuyaLocal.hasKey(d.id)) { if (attempt == 0) Shared.log("${d.name}: немає локального ключа — не можу вимкнути по Wi-Fi"); return@thread }
+            val before: Boolean? = if (attempt == 0) sOn[d.id] else null
             if (before == false) {
                 if (synchronized(cdOn) { cdOn.contains(d.id) }) { synchronized(wasOn) { wasOn.add(d.id) }; saveCutState(); Shared.log("${d.name}: вимкнулась сама за таймером розетки") }
                 synchronized(wasOn) { cutOk.add(d.id) }
@@ -798,13 +823,12 @@ class BridgeService : Service() {
             }
             if (attempt == 0) synchronized(wasOn) { wasOn.add(d.id) }
             saveCutState()
-            val err = try { t.setSwitch(d.id, false) } catch (e: Exception) { "виняток " + e.message }
-            Shared.log("Вимкнено ${d.name}: " + (err ?: "ок"))
-            if (err == null) { synchronized(wasOn) { cutOk.add(d.id) }; return@thread }
-            val delays = longArrayOf(60_000, 180_000, 480_000)
-            if (attempt < delays.size) {
-                h.postDelayed({ if (cutByApp && (Shared.gridOk == false || System.currentTimeMillis() < cutUntil)) cutWithRetry(t, d, attempt + 1) }, delays[attempt])
-            }
+            val ok = try { TuyaLocal.setSwitch(d.id, false) } catch (e: Exception) { false }
+            if (ok) { sOn[d.id] = false; synchronized(wasOn) { cutOk.add(d.id) }; Shared.log("Вимкнено ${d.name}: ок" + (if (attempt > 0) " (спроба ${attempt + 1})" else "")); return@thread }
+            if (attempt == 0 || attempt % 5 == 0) Shared.log("Вимкнено ${d.name}: не відповідає по Wi-Fi, спроба ${attempt + 1} — повторю")
+            if (attempt == 3) { val tp = topic; thread { Net.publish("$tp-alerts", "Не можу вимкнути ${d.name}: розетка не відповідає по Wi-Fi. Пробую далі.", "GridGuard", "high") } }
+            val delay = when (attempt) { 0 -> 15_000L; 1 -> 30_000L; else -> 60_000L }
+            h.postDelayed({ if (cutByApp && (Shared.gridOk == false || System.currentTimeMillis() < cutUntil)) cutWithRetry(d, attempt + 1) }, delay)
         }
     }
 
@@ -829,7 +853,6 @@ class BridgeService : Service() {
             restoreAll(restoreWaitMin)
         }
 
-        val t = tuya ?: return
         if (!autoCut) return
         val o = Schedule.next(now) ?: return
         if (now >= o[0] - 5 * 60_000L && now < o[1] && preCutFor != o[0]) {
@@ -840,7 +863,7 @@ class BridgeService : Service() {
             saveCutState()
             Shared.log("За графіком відключення о ${java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(o[0]))} — вимикаю розетки наперед")
             alert("Відключення за графіком скоро — вимикаю важких споживачів")
-            for (d in Devices.list(this).filter { it.cut }) cutWithRetry(t, d, 0)
+            for (d in Devices.list(this).filter { it.cut }) cutWithRetry(d, 0)
         }
     }
 
@@ -880,14 +903,13 @@ class BridgeService : Service() {
     private fun enforce(now: Long) {
         if (grid != Grid.LOST || !autoCut || now - lastEnf < 20_000) return
         lastEnf = now
-        val t = tuya ?: return
         for (d in Devices.list(this).filter { it.cut }) {
             if (sOn[d.id] == true && now - (enfAt[d.id] ?: 0L) > 120_000L) {
                 enfAt[d.id] = now
                 Shared.log("Світла нема, а ${d.name} увімкнена — вимикаю")
                 synchronized(wasOn) { cutOk.remove(d.id) }
                 cutByApp = true
-                cutWithRetry(t, d, 0)
+                cutWithRetry(d, 0)
             }
         }
     }
@@ -908,7 +930,6 @@ class BridgeService : Service() {
         val p = getSharedPreferences("cfg", MODE_PRIVATE)
         val set = HashSet(p.getStringSet("rplan", emptySet()) ?: emptySet())
         if (set.isEmpty()) return
-        val t = tuya
         var changed = false
         for (e in ArrayList(set)) {
             val parts = e.split("|")
@@ -920,7 +941,7 @@ class BridgeService : Service() {
             val id = parts[0]; val n = parts[2].toIntOrNull() ?: 0
             val name = Devices.list(this).firstOrNull { it.id == id }?.name ?: id
             thread {
-                val err = try { if (t != null) t.setSwitch(id, true) else if (TuyaLocal.setSwitch(id, true)) null else "немає зв'язку" } catch (x: Exception) { "виняток " + x.message }
+                val err = try { if (TuyaLocal.setSwitch(id, true)) { sOn[id] = true; null } else "не відповідає по Wi-Fi" } catch (x: Exception) { "виняток " + x.message }
                 Shared.log("Увімкнено $name: " + (err ?: "ок"))
                 if (err != null && n < 6) {
                     val q = getSharedPreferences("cfg", MODE_PRIVATE)

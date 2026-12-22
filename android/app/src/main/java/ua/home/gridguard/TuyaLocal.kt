@@ -121,8 +121,8 @@ object TuyaLocal {
                 dropConn(id)
                 if (attempt == 0) continue // старе з'єднання могло протухнути: одразу пробуємо нове
             }
-            if (attempt == 1) discover(false, setOf(id))
-            else Thread.sleep(500)
+            // сканування мережі тут НЕ запускаємо: воно триває до хвилини і затримало б вимкнення; адресу шукає опит розеток
+            Thread.sleep(300)
         }
         return false
     }
