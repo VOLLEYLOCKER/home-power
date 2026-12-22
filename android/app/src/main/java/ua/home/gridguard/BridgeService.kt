@@ -642,6 +642,23 @@ class BridgeService : Service() {
             }
             return "ok"
         }
+        if (id == "dump") {
+            val t = topic
+            thread {
+                val now = System.currentTimeMillis() / 1000
+                val evs = Db.get(this).events(now - 10 * 86400).filter { it[1] > it[0] + 600 }.takeLast(3)
+                for (ev in evs) {
+                    val rows = Db.get(this).minutes(ev[0] - 900, ev[1] + 900)
+                    val sb = StringBuilder("ВІДКЛЮЧЕННЯ ${ev[0]}..${ev[1]} (${(ev[1] - ev[0]) / 60} хв), рядки: хв від початку,V,Вт,мережа\n")
+                    var k = 0
+                    for (r in rows) { if (k++ % 5 != 0) continue; val line = "${((r[0] - ev[0]) / 60).toInt()},${"%.2f".format(r[1])},${r[2].toInt()},${r[3].toInt()}\n"; if (sb.length + line.length > 3700) break; sb.append(line) }
+                    Net.publish("$t-log", sb.toString())
+                    Thread.sleep(1500)
+                }
+                if (evs.isEmpty()) Net.publish("$t-log", "Довгих відключень у базі немає")
+            }
+            return "ok"
+        }
         if (id == "upd") { thread { Updater.check(applicationContext, true) }; return "Станція перевіряє оновлення" }
         if (id == "seq") { Devices.planRestore(this, 0); return "ok" }
         val ids = if (id == "all") Devices.list(this).filter { it.cut }.map { it.id } else listOf(id)

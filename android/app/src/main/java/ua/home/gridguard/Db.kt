@@ -163,6 +163,16 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "gg.db", null
         return out
     }
 
+    /** Хвилинні рядки (ts, напруга АКБ, навантаження Вт, є мережа) в проміжку. */
+    @Synchronized
+    fun minutes(s: Long, e: Long): List<DoubleArray> {
+        val out = ArrayList<DoubleArray>()
+        val c = readableDatabase.rawQuery("SELECT ts,b,p,ong FROM m WHERE ts>=? AND ts<=? ORDER BY ts", arrayOf(s.toString(), e.toString()))
+        while (c.moveToNext()) out.add(doubleArrayOf(c.getLong(0).toDouble(), c.getDouble(1), c.getDouble(2), c.getInt(3).toDouble()))
+        c.close()
+        return out
+    }
+
     class Records(val longestOutage: Long, val maxP: Double, val minV: Double, val maxV: Double)
 
     @Synchronized
