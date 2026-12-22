@@ -257,7 +257,11 @@ class BridgeService : Service() {
         val now = System.currentTimeMillis()
         if (now - lastNotif > 5000) {
             lastNotif = now
-            getSystemService(NotificationManager::class.java).notify(1, notif(s, "main"))
+            val devs = Devices.list(this); val on = devs.count { sOn[it.id] != null }
+            val head = "Розеток на зв'язку: $on з ${devs.size}\n"
+            getSystemService(NotificationManager::class.java).notify(1, Notification.Builder(this, "main")
+                .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("GridGuard · розеток $on/${devs.size}")
+                .setContentText(s.lineSequence().firstOrNull() ?: s).setStyle(Notification.BigTextStyle().bigText(head + s)).setOnlyAlertOnce(true).build())
         }
     }
 
