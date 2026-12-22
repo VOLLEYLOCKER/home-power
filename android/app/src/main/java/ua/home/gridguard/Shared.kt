@@ -27,7 +27,7 @@ object Shared {
     val ring = ArrayList<Sample>()
 
     /** Розетка для показу: on/w можуть бути null (невідомо). */
-    class Sock(val id: String, val name: String, val on: Boolean?, val w: Double?, val cut: Boolean)
+    class Sock(val id: String, val name: String, val on: Boolean?, val w: Double?, val cut: Boolean, val v: Double? = null, val a: Double? = null, val k: Double? = null)
     /** Станція — локальний опит, перегляд — те, що прийшло від станції. */
     @Volatile var socks: List<Sock> = emptyList()
     @Volatile var chargeW: Int = 0   // потужність зарядки батарей від мережі, Вт
@@ -42,6 +42,9 @@ object Shared {
 
     /** Остання потужність кожної розетки, Вт (локальне опитування). */
     val watts = java.util.concurrent.ConcurrentHashMap<String, Double>()
+    val volts = java.util.concurrent.ConcurrentHashMap<String, Double>()
+    val amps = java.util.concurrent.ConcurrentHashMap<String, Double>()
+    val kwhs = java.util.concurrent.ConcurrentHashMap<String, Double>()
 
     /** Заряд з напруги (NMC 6S: 20,6 В — порожньо, 24,2 В — повно). Це оцінка, а не точний вимір. */
     fun socFromV(v: Double): Double {

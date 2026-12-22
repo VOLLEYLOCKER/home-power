@@ -59,6 +59,13 @@ object TuyaLocal {
                     val v23 = m["23"]?.toDoubleOrNull(); val p22 = m["22"]?.toDoubleOrNull()
                     if (p19 != null) Shared.watts[id] = p19 / 10.0
                     else if (p22 != null && v23 != null && v23 in 1500.0..2800.0) Shared.watts[id] = p22 / 10.0
+                    // Напруга, струм і лічильник: у розеток двох родин параметри різні
+                    val vA = m["23"]?.toDoubleOrNull(); val vB = m["20"]?.toDoubleOrNull()
+                    if (vA != null && vA in 1500.0..2800.0) {
+                        Shared.volts[id] = vA / 10.0; m["21"]?.toDoubleOrNull()?.let { Shared.amps[id] = it / 1000.0 }; m["20"]?.toDoubleOrNull()?.let { Shared.kwhs[id] = it / 1000.0 }
+                    } else if (vB != null && vB in 1500.0..2800.0) {
+                        Shared.volts[id] = vB / 10.0; m["18"]?.toDoubleOrNull()?.let { Shared.amps[id] = it / 1000.0 }; m["17"]?.toDoubleOrNull()?.let { Shared.kwhs[id] = it / 1000.0 }
+                    }
                     errs.remove(id)
                     m
                 }

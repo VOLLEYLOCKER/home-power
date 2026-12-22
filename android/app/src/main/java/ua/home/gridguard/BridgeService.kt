@@ -412,6 +412,9 @@ class BridgeService : Service() {
             o.put("s", if (st == null) -1 else if (st) 1 else 0)
             val w = Shared.watts[d.id]
             if (w != null && st == true) o.put("w", Math.round(w * 10) / 10.0)
+            Shared.volts[d.id]?.let { o.put("v", Math.round(it * 10) / 10.0) }
+            if (st == true) Shared.amps[d.id]?.let { o.put("a", Math.round(it * 1000) / 1000.0) }
+            Shared.kwhs[d.id]?.let { o.put("k", Math.round(it * 100) / 100.0) }
             arr.put(o)
         }
         return arr
@@ -478,7 +481,7 @@ class BridgeService : Service() {
                 devBusy.remove(d.id)
             }
         }
-        Shared.socks = Devices.list(this).map { Shared.Sock(it.id, it.name, sOn[it.id], if (sOn[it.id] == true) Shared.watts[it.id] else null, it.cut) }
+        Shared.socks = Devices.list(this).map { Shared.Sock(it.id, it.name, sOn[it.id], if (sOn[it.id] == true) Shared.watts[it.id] else null, it.cut, Shared.volts[it.id], if (sOn[it.id] == true) Shared.amps[it.id] else null, Shared.kwhs[it.id]) }
         Shared.socksAt = now
         sampleSocks(now)
     }
