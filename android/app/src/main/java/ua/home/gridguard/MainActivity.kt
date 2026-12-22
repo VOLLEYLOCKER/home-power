@@ -259,7 +259,7 @@ class MainActivity : Activity() {
 
     inner class HomeBridge {
         @android.webkit.JavascriptInterface fun tab(i: Int) { h.post { select(i) } }
-        @android.webkit.JavascriptInterface fun height(px: Int) { h.post { homeWeb?.let { w -> val lp = w.layoutParams; if (lp != null && lp.height != dp(px)) { lp.height = dp(px); w.layoutParams = lp } } } }
+        @android.webkit.JavascriptInterface fun height(px: Int) { h.post { homeWeb?.let { w -> val lp = w.layoutParams; val hh = (px * w.width / 400f).toInt(); if (lp != null && w.width > 0 && Math.abs(lp.height - hh) > 2) { lp.height = hh; w.layoutParams = lp } } } }
         @android.webkit.JavascriptInterface fun toggle(id: String, on: Boolean) { h.post { if (viewMode) sendCmd(id, on) else hubToggle(id, on) } }
     }
 
@@ -316,7 +316,7 @@ class MainActivity : Activity() {
             bn.addView(tv(Shared.loadText(lvl) + " (${v.p} Вт)", 14f, if (lvl == 1) Color.BLACK else Color.WHITE, true))
             col.addView(bn, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(8)) })
         }
-        col.addView(webHome(), LinearLayout.LayoutParams(-1, dp(1650)))
+        col.addView(webHome(), LinearLayout.LayoutParams(-1, dp(1500)))
     }
 
     private fun webHome(): WebView {
@@ -324,7 +324,9 @@ class MainActivity : Activity() {
             setBackgroundColor(0xFF111723.toInt())
             settings.javaScriptEnabled = true
             settings.allowFileAccess = true
-            isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER
+            settings.setSupportZoom(false); settings.builtInZoomControls = false; settings.useWideViewPort = true; settings.loadWithOverviewMode = true; settings.textZoom = 100
+            isLongClickable = false; setOnLongClickListener { true }
             addJavascriptInterface(HomeBridge(), "Android")
             webViewClient = object : android.webkit.WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) { homeReady = true; push() }

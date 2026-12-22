@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="uk"><head><meta charset="UTF-8"/>
-<meta name="viewport" content="width=467, user-scalable=no"/>
+<meta name="viewport" content="width=400, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no"/>
 <style>
     /* =========================
        CSS VARIABLES & RESET
@@ -51,10 +51,10 @@
     /* =========================
        FIXED 467PX CONTAINER
        ========================= */
-    .widget-shell{width:467px}
+    html,body{width:400px;overflow:hidden;touch-action:pan-y;overscroll-behavior:none}.widget-shell{width:400px;overflow:hidden}
 
     .content {
-      padding: 16px 14px 20px;
+      padding: 8px 6px 14px;
       display: flex;
       flex-direction: column;
       gap: 11px;
@@ -265,7 +265,7 @@
 
     .hero-grid {
       display: grid;
-      grid-template-columns: 162px 1fr;
+      grid-template-columns: 148px 1fr;
       gap: 10px;
       align-items: center;
     }
@@ -273,16 +273,16 @@
     /* Circular SoC Ring */
     .soc-ring-wrap {
       position: relative;
-      width: 160px;
-      height: 160px;
+      width: 148px;
+      height: 148px;
       display: grid;
       place-items: center;
       margin: 0 auto;
     }
 
     .soc-svg {
-      width: 160px;
-      height: 160px;
+      width: 148px;
+      height: 148px;
       transform: rotate(-90deg);
     }
 
@@ -305,7 +305,7 @@
 
     .soc-center {
       position: absolute;
-      inset: 14px;
+      inset: 12px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -315,7 +315,7 @@
     }
 
     .soc-value {
-      font-size: 36px;
+      font-size: 34px;
       font-weight: 800;
       letter-spacing: -0.02em;
       line-height: 1;
@@ -869,9 +869,11 @@ function setData(d){
     var bad=s.on===null,lock=!bad&&!s.on&&s.cut&&!ok;
     var badge=bad?'<span class="lock-badge">нема зв\'язку</span>':(lock?'<span class="lock-badge">🚫 вимкнено на АКБ</span>':'');
     return '<div class="socket-card'+(bad||lock?' locked':'')+'" data-id="'+s.id+'" data-on="'+(s.on?1:0)+'"><div class="socket-info"><div class="socket-name">'+esc(s.name)+'</div><div class="socket-watt-row"><span class="socket-watt'+(s.on?'':' off')+'">'+Math.round(s.on?s.w:0)+' Вт</span>'+badge+'</div></div><div class="switch'+(s.on?' on':'')+(bad?' disabled':'')+'"></div></div>'}).join('');
-  setTimeout(function(){Android.height(Math.ceil(document.body.getBoundingClientRect().height)+4)},60);
+  setTimeout(function(){Android.height(Math.ceil(document.documentElement.scrollHeight)+2)},60);
 }
-document.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('.socket-card');if(c&&c.getAttribute('data-on')!==null){if(c.className.indexOf('locked')>=0&&c.querySelector('.disabled'))return;var on=c.getAttribute('data-on')!=='1';c.setAttribute('data-on',on?1:0);c.querySelector('.switch').classList.toggle('on',on);Android.toggle(c.getAttribute('data-id'),on)}});
+var DX=0,DY=0;document.addEventListener('touchstart',function(e){DX=e.touches[0].clientX;DY=e.touches[0].clientY},{passive:true});
+var MOVED=false;document.addEventListener('touchmove',function(e){if(Math.abs(e.touches[0].clientX-DX)>10||Math.abs(e.touches[0].clientY-DY)>10)MOVED=true},{passive:true});document.addEventListener('touchend',function(){setTimeout(function(){MOVED=false},350)},{passive:true});
+document.addEventListener('click',function(e){if(MOVED)return;var c=e.target.closest&&e.target.closest('.socket-card');if(c&&c.getAttribute('data-on')!==null){if(c.className.indexOf('locked')>=0&&c.querySelector('.disabled'))return;var on=c.getAttribute('data-on')!=='1';c.setAttribute('data-on',on?1:0);c.querySelector('.switch').classList.toggle('on',on);Android.toggle(c.getAttribute('data-id'),on)}});
 $('hero').addEventListener('click',function(){Android.tab(2)});
 if(typeof Android==='undefined')window.Android={tab:function(){},toggle:function(){},height:function(){}};
 </script></body></html>
