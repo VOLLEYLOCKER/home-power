@@ -198,6 +198,11 @@ class MainActivity : Activity() {
         if (!viewMode) {
             prefs.edit().putBoolean("run", true).apply()
             ensureService()
+            if (!Settings.canDrawOverlays(this) && !prefs.getBoolean("askedOverlay", false)) {
+                prefs.edit().putBoolean("askedOverlay", true).apply()
+                Toast.makeText(this, "Увімкніть «Поверх інших вікон» для GridGuard: тоді після оновлення він сам відкриється", Toast.LENGTH_LONG).show()
+                try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+            }
             // один раз просимо не присипляти застосунок (система запам'ятовує)
             try {
                 val pm = getSystemService(Context.POWER_SERVICE) as PowerManager

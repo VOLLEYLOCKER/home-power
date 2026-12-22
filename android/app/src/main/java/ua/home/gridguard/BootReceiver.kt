@@ -10,6 +10,10 @@ class BootReceiver : BroadcastReceiver() {
         // сервер стартує завжди, якщо це не режим перегляду (раніше залежало від прапорця run, який міг скинутись)
         if (Shared.stationAllowed() && p.getString("mode", "hub") != "view") {
             p.edit().putBoolean("run", true).apply()
+            // після оновлення відкриваємо застосунок знову (дозволено, якщо видано «Поверх інших вікон»)
+            if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && android.provider.Settings.canDrawOverlays(context)) {
+                try { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+            }
             try {
                 context.startForegroundService(Intent(context, BridgeService::class.java))
             } catch (_: Exception) {
