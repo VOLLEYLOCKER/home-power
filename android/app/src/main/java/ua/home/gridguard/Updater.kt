@@ -54,7 +54,6 @@ object Updater {
             if (remote <= mine) { info = "Встановлена остання версія ($mine)"; stage = "Остання версія"; return }
             val assets = j.optJSONArray("assets")
             if (assets == null || assets.length() == 0) { info = "У релізі немає файлу"; return }
-            if (!manual && (Shared.live?.grid ?: 230.0) < 100.0) { info = "Є версія $remote, поставлю коли буде світло"; return }
             if (!canInstall(ctx)) { info = "Є нова версія $remote, але не дозволено встановлення"; notifyText(ctx, "Є нова версія GridGuard. Відкрийте Налаштування і дозвольте оновлення"); return }
             info = "Завантажую версію $remote…"; stage = "Сервер завантажує v$remote"; pct = 0
             ctx.cacheDir.listFiles()?.filter { it.name.startsWith("update") && it.name.endsWith(".apk") }?.forEach { try { it.delete() } catch (_: Exception) {} }
