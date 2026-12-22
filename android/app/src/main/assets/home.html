@@ -480,7 +480,7 @@
 
     .sparkline-wrap {
       width: 100%;
-      height: 30px;
+      height: 52px;
       margin: 4px 0 5px;
     }
 
@@ -783,10 +783,8 @@
  </section>
 
  <section class="metrics-grid">
-  <div class="metric-card"><div><div class="metric-head"><span>🏠</span> СПОЖИВАННЯ БУДИНКУ</div><div id="home" class="metric-value"></div></div>
-   <div class="sparkline-wrap"><svg id="spark" viewBox="0 0 180 32" width="100%" height="30" preserveAspectRatio="none"></svg></div><div class="pill-mini" id="homeN"></div></div>
-  <div class="metric-card"><div><div class="metric-head"><span>◔</span> ВІЛЬНИЙ РЕЗЕРВ</div><div id="free" class="metric-value mint"></div></div>
-   <div><div class="reserve-bar-meta"><span id="rl"></span><span>3.2 кВт max</span></div><div class="progress-track"><div id="rf" class="progress-fill"></div></div><div id="rn" class="metric-note"></div></div></div>
+  <div class="metric-card" style="grid-column:1/-1"><div><div class="metric-head"><span>🏠</span> СПОЖИВАННЯ БУДИНКУ</div><div id="home" class="metric-value"></div></div>
+   <div class="sparkline-wrap"><svg id="spark" viewBox="0 0 360 52" width="100%" height="52" preserveAspectRatio="none"></svg></div><div class="pill-mini" id="homeN"></div></div>
   <div class="metric-card"><div><div class="metric-head"><span>⌛</span> АВТОНОМНІСТЬ</div><div id="aut" class="metric-value"></div></div>
    <div><div id="autN" class="metric-note"></div><div id="autL" class="metric-note dim"></div></div></div>
   <div class="metric-card"><div><div class="metric-head"><span>₴</span> ВИТРАТИ ТА ТАРИФ</div><div id="cost" class="metric-value"></div></div>
@@ -809,7 +807,16 @@ function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;'
 var HIST=[];
 function fit(){var sc=window.innerWidth/400,sh=$('shell');sh.style.transform='scale('+sc+')';var h=Math.ceil(sh.offsetHeight*sc)+2;document.body.style.height=h+'px';return h}
 window.addEventListener('resize',function(){Android.height(fit())});
-function sm(a){return a.map(function(v,i){var n=0,t=0;for(var j=Math.max(0,i-2);j<=Math.min(a.length-1,i+2);j++){t+=a[j];n++}return t/n})}
+function sm(a,w){w=w||4;return a.map(function(v,i){var n=0,t=0;for(var j=Math.max(0,i-w);j<=Math.min(a.length-1,i+w);j++){t+=a[j];n++}return t/n})}
+function drawSpark(){
+  var a=HIST.length>1?HIST:[0,0];a=sm(sm(a,4),3);
+  var W=360,H=52,mx=Math.max.apply(null,a.concat([300]))*1.15,P=a.map(function(v,i){return [i*W/(a.length-1),H-3-v/mx*(H-8)]});
+  var d='M'+P[0][0].toFixed(1)+' '+P[0][1].toFixed(1);
+  for(var i=0;i<P.length-1;i++){var p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(P.length-1,i+2)];
+    d+=' C'+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+' '+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)+' '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+' '+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1)}
+  $('spark').innerHTML='<defs><linearGradient id="sf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2ce59b" stop-opacity="0.35"/><stop offset="100%" stop-color="#2ce59b" stop-opacity="0"/></linearGradient></defs><path d="'+d+' L'+W+' '+H+' L0 '+H+' Z" fill="url(#sf)"/><path d="'+d+'" fill="none" stroke="#2ce59b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
+}
+function sm_old(a){return a.map(function(v,i){var n=0,t=0;for(var j=Math.max(0,i-2);j<=Math.min(a.length-1,i+2);j++){t+=a[j];n++}return t/n})}
 function dur(m){m=Math.max(0,Math.round(m));if(m>=2880)return Math.round(m/60)+' год';return m>=60?Math.floor(m/60)+' год '+('0'+(m%60)).slice(-2)+' хв':m+' хв'}
 function line(id,mode){var e=$(id);e.setAttribute('class','flow-line-active'+(mode=='amber'?' amber':''));e.style.display=mode?'':'none';e.style.animationDirection=mode=='rev'||mode=='amberrev'?'reverse':'normal'}
 function setData(d){
@@ -845,14 +852,9 @@ function setData(d){
   $('src').textContent=ok?('ЖИВЛЕННЯ: ВІД МЕРЕЖІ'+(ch?' (Зарядка + Транзит)':' (Транзит)')):'ЖИВЛЕННЯ: ВІД БАТАРЕЇ';
   // плитки
   $('home').textContent=kw(d.home)+' кВт';
-  HIST=d.hist&&d.hist.length?sm(d.hist.slice()):HIST;while(HIST.length>60)HIST.shift();
-  var mx=Math.max.apply(null,HIST.concat([1])),pts=HIST.map(function(v,i){return (HIST.length>1?i*180/(HIST.length-1):0).toFixed(1)+','+(28-v/mx*24).toFixed(1)}).join(' ');
-  $('spark').innerHTML='<defs><linearGradient id="sf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2ce59b" stop-opacity="0.35"/><stop offset="100%" stop-color="#2ce59b" stop-opacity="0"/></linearGradient></defs><polygon points="0,32 '+pts+' 180,32" fill="url(#sf)"/><polyline points="'+pts+'" fill="none" stroke="#2ce59b" stroke-width="2" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
+  HIST=d.hist&&d.hist.length?d.hist.slice():HIST;while(HIST.length>60)HIST.shift();
+  drawSpark();
   $('homeN').textContent=d.homeNote;
-  var fr=Math.max(0,3200-d.home),pc=Math.min(100,d.home/32);
-  $('free').textContent='+'+kw(fr)+' кВт';$('free').className='metric-value '+(fr<500?'amber':'mint');
-  $('rl').textContent=kw(d.home)+' кВт';$('rf').style.width=pc+'%';$('rf').className='progress-fill'+(pc>80?' high':'');
-  $('rn').textContent=fr>0?'До перевантаження: +'+kw(fr)+' кВт':'УВАГА: перевантаження';
   $('aut').textContent=dur(d.autMin);
   $('autN').textContent='При поточному навантаженні '+kw(d.load)+' кВт';
   $('autL').textContent=d.liteW>=60?'Без важких розеток: '+dur(d.autLite)+' при '+d.liteW+' Вт':'';$('autL').style.display=d.liteW>=60?'':'none';
@@ -870,15 +872,15 @@ function setData(d){
   var n=d.next?('<div class="sched-time">'+d.next.t+'</div><div class="sched-sub">'+d.next.u+'</div>'):'<div class="sched-time">немає даних</div>';
   $('o2').innerHTML='<div class="sched-box"><div class="sched-label"><span>◷</span> Останнє відключення:</div>'+l+'</div><div class="sched-box warn"><div class="sched-label"><span>⚠️</span> Наступне:</div>'+n+'</div>';
   // розетки
-  $('sk').innerHTML=(d.socks||[]).map(function(s){
-    var bad=s.on===null,lock=!bad&&!s.on&&s.cut&&!ok;
-    var badge=bad?'':(lock?'<span class="lock-badge">🚫 вимкнено на АКБ</span>':'');
-    return '<div class="socket-card'+(bad||lock?' locked':'')+'" data-id="'+s.id+'" data-on="'+(s.on?1:0)+'"><div class="socket-info"><div class="socket-name">'+esc(s.name)+'</div><div class="socket-watt-row"><span class="socket-watt'+(s.on?'':' off')+'">'+Math.round(s.on?s.w:0)+' Вт</span>'+badge+'</div></div><div class="switch'+(s.on?' on':'')+(bad?' disabled':'')+'"></div></div>'}).join('');
+  if(Date.now()-LASTT>2500)$('sk').innerHTML=(d.socks||[]).map(function(s){
+    var unk=s.on===null,lock=!unk&&!s.on&&s.cut&&!ok;
+    var badge=lock?'<span class="lock-badge">🚫 вимкнено на АКБ</span>':(unk?'<span class="lock-badge" style="color:#fbbf24;background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.35)">стан невідомий</span>':'');
+    return '<div class="socket-card'+(lock?' locked':'')+'" data-id="'+s.id+'" data-on="'+(s.on?1:0)+'" data-lock="'+(lock?1:0)+'"><div class="socket-info"><div class="socket-name">'+esc(s.name)+'</div><div class="socket-watt-row"><span class="socket-watt'+(s.on?'':' off')+'">'+(unk?'— Вт':Math.round(s.on?s.w:0)+' Вт')+'</span>'+badge+'</div></div><div class="switch'+(s.on?' on':'')+'"></div></div>'}).join('');
   setTimeout(function(){Android.height(fit())},60);
 }
-var DX=0,DY=0;document.addEventListener('touchstart',function(e){DX=e.touches[0].clientX;DY=e.touches[0].clientY},{passive:true});
+var LASTT=0;document.addEventListener('touchstart',function(){LASTT=Date.now()},{passive:true});var DX=0,DY=0;document.addEventListener('touchstart',function(e){DX=e.touches[0].clientX;DY=e.touches[0].clientY},{passive:true});
 var MOVED=false;document.addEventListener('touchmove',function(e){if(Math.abs(e.touches[0].clientX-DX)>10||Math.abs(e.touches[0].clientY-DY)>10)MOVED=true},{passive:true});document.addEventListener('touchend',function(){setTimeout(function(){MOVED=false},350)},{passive:true});
-document.addEventListener('click',function(e){if(MOVED)return;var c=e.target.closest&&e.target.closest('.socket-card');if(c&&c.getAttribute('data-on')!==null){if(c.className.indexOf('locked')>=0&&c.querySelector('.disabled'))return;var on=c.getAttribute('data-on')!=='1';c.setAttribute('data-on',on?1:0);c.querySelector('.switch').classList.toggle('on',on);Android.toggle(c.getAttribute('data-id'),on)}});
+document.addEventListener('click',function(e){if(MOVED)return;var c=e.target.closest&&e.target.closest('.socket-card');if(c){if(c.getAttribute('data-lock')==='1'){return}var on=c.getAttribute('data-on')!=='1';c.setAttribute('data-on',on?1:0);var sw=c.querySelector('.switch');sw.classList.toggle('on',on);c.style.opacity='.7';LASTT=Date.now();Android.toggle(c.getAttribute('data-id'),on)}});
 $('hero').addEventListener('click',function(){Android.tab(2)});
 if(typeof Android==='undefined')window.Android={tab:function(){},toggle:function(){},height:function(){}};
 </script></body></html>
