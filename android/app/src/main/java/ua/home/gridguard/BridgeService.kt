@@ -559,7 +559,7 @@ class BridgeService : Service() {
                         val nowC = System.currentTimeMillis()
                         if (nowC - fs > 90_000L && nowC - (cloudAt[d.id] ?: 0L) > 15 * 60_000L) {
                             cloudAt[d.id] = nowC
-                            val cs = Tuya.cloudStatus(d.id)
+                            val cs = tuya?.cloudStatus(d.id)
                             if (cs != null) { cloudOn[d.id] = cs; Shared.log("Розетка ${d.name}: стан з хмари — " + (if (cs) "увімкнено" else "вимкнено")) }
                         }
                         if (cloudOn[d.id] != null && sOn[d.id] == null) sOn[d.id] = cloudOn[d.id]!!
