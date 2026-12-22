@@ -13,6 +13,20 @@ import java.util.concurrent.TimeUnit
 /** Локальне керування розетками по Wi-Fi (без хмари). Ключі беремо з хмари один раз, IP шукаємо скануванням порту 6668. */
 object TuyaLocal {
     @Volatile var ctx: Context? = null
+    /** Мережа Wi-Fi телефону. Без прив'язки Android може слати запити до розеток (192.168.x.x) через мобільний інтернет — вони не доходять. */
+    @Volatile var wifiNet: android.net.Network? = null
+    @JvmStatic fun bind(s: java.net.Socket) { try { wifiNet?.bindSocket(s) } catch (_: Exception) {} }
+    @JvmStatic fun bind(s: DatagramSocket) { try { wifiNet?.bindSocket(s) } catch (_: Exception) {} }
+    fun watchWifi(c: Context) {
+        try {
+            val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val req = android.net.NetworkRequest.Builder().addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI).build()
+            cm.registerNetworkCallback(req, object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(n: android.net.Network) { wifiNet = n; Shared.log("Wi-Fi мережа знайдена, запити до розеток підуть через неї") }
+                override fun onLost(n: android.net.Network) { if (wifiNet == n) wifiNet = null }
+            })
+        } catch (e: Exception) { Shared.log("Не вдалось стежити за Wi-Fi: $e") }
+    }
     private val conn = ConcurrentHashMap<String, Pair<String, Int>>() // id -> ip, версія
     private val scanLock = Any()
     @Volatile private var lastScan = 0L
@@ -121,7 +135,7 @@ object TuyaLocal {
             val t = Thread {
                 try {
                     DatagramSocket(null).use { ds ->
-                        ds.reuseAddress = true; ds.broadcast = true
+                        bind(ds); ds.reuseAddress = true; ds.broadcast = true
                         ds.bind(InetSocketAddress(port)); ds.soTimeout = 500
                         val buf = ByteArray(2048)
                         while (System.currentTimeMillis() < end) {
@@ -180,7 +194,7 @@ object TuyaLocal {
             val pool = Executors.newFixedThreadPool(48)
             for (n in 1..254) pool.execute {
                 val ip = prefix + n
-                try { Socket().use { it.connect(InetSocketAddress(ip, TuyaLan.PORT), 500); open.add(ip) } } catch (_: Exception) {}
+                try { Socket().use { bind(it); it.connect(InetSocketAddress(ip, TuyaLan.PORT), 500); open.add(ip) } } catch (_: Exception) {}
             }
             pool.shutdown(); pool.awaitTermination(20, TimeUnit.SECONDS)
             val left = java.util.Collections.synchronizedList(ids2.toMutableList())

@@ -40,6 +40,7 @@ public final class TuyaLan implements Closeable {
         this.realKey = localKey.getBytes(StandardCharsets.UTF_8);
         this.key = realKey;
         this.version = version;
+        TuyaLocal.bind(sock); // у розетки іти тільки через Wi-Fi, а не через мобільний інтернет
         sock.connect(new InetSocketAddress(ip, port), connectMs);
         sock.setSoTimeout(3000);
         sock.setTcpNoDelay(true);

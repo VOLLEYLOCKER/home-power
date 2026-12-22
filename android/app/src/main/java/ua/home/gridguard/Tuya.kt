@@ -66,7 +66,14 @@ class Tuya(private val clientId: String, private val secret: String) {
         return setSwitchCloud(device, on)
     }
 
+    private val cloudBlock = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val cloudLastTry = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private fun setSwitchCloud(device: String, on: Boolean): String? {
+        // Ліміти Tuya: не частіше разу на 2 хв на розетку; якщо хмара каже «offline» (2001) — мовчимо 10 хв.
+        val nw = System.currentTimeMillis()
+        if (nw < (cloudBlock[device] ?: 0L)) return "хмара: розетка offline, чекаю"
+        if (nw - (cloudLastTry[device] ?: 0L) < 120_000L) return "хмара: щойно пробували"
+        cloudLastTry[device] = nw
         var last = "невідомо"
         for (attempt in 0..1) {
             ensureToken()
@@ -77,6 +84,7 @@ class Tuya(private val clientId: String, private val secret: String) {
                 if (r.optBoolean("success")) return null
                 last = code + ": " + r.optInt("code", 0) + " " + r.optString("msg", r.toString())
                 val err = r.optInt("code", 0)
+                if (err == 2001) { cloudBlock[device] = System.currentTimeMillis() + 600_000L; return last }
                 if (err == 1010 || err == 1011) { token = null; retry = true; break }
             }
             if (!retry) return last

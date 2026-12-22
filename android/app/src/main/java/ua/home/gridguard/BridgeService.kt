@@ -177,6 +177,7 @@ class BridgeService : Service() {
     override fun onCreate() {
         super.onCreate()
         TuyaLocal.ctx = applicationContext
+        TuyaLocal.watchWifi(applicationContext)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("main", "GridGuard", NotificationManager.IMPORTANCE_LOW))
         nm.createNotificationChannel(NotificationChannel("alert", "Світло", NotificationManager.IMPORTANCE_HIGH))
@@ -579,7 +580,7 @@ class BridgeService : Service() {
         if (now - sAt < 3000) return
         sAt = now
         wifiCheck(now)
-        cloudBatch()
+        // хмару Tuya для стану НЕ питаємо: ліміти йдуть у нуль (рішення користувача 22.12)
         for (d in Devices.list(this)) {
             if (!TuyaLocal.hasKey(d.id)) continue
             if ((sNext[d.id] ?: 0L) > now) continue
