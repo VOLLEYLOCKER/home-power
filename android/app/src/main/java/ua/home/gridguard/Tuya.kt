@@ -105,6 +105,18 @@ class Tuya(private val clientId: String, private val secret: String) {
         return null
     }
 
+    /** Стан розетки з хмари (навіть якщо є локальний ключ). Один запит. */
+    fun cloudStatus(device: String): Boolean? {
+        try {
+            ensureToken()
+            val r = call("GET", "/v1.0/devices/$device/status", null, true)
+            if (!r.optBoolean("success")) { val e = r.optInt("code", 0); if (e == 1010 || e == 1011) token = null; return null }
+            val a = r.getJSONArray("result")
+            for (i in 0 until a.length()) { val o = a.getJSONObject(i); val c = o.optString("code"); if (c == "switch_1" || c == "switch") return o.optBoolean("value") }
+        } catch (_: Exception) {}
+        return null
+    }
+
     /** Усі пристрої проєкту: id, назва, онлайн. Кидає виняток з текстом помилки. */
     fun listDevices(): List<Triple<String, String, Boolean>> {
         ensureToken()

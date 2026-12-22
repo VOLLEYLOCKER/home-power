@@ -150,6 +150,8 @@ class BridgeService : Service() {
     }
 
     private val cdOn = HashSet<String>()           // розетки, де ми поставили таймер
+    private val cloudAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val cloudOn = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val failSince = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val failAlerted = HashSet<String>()
 
@@ -553,9 +555,18 @@ class BridgeService : Service() {
                             val tp = topic
                             thread { Net.publish("$tp-alerts", "Немає зв'язку з розеткою: ${d.name}. Працює за таймером у розетці.", "GridGuard", "high") }
                         }
+                        // локально розетка мовчить — раз на 15 хв питаємо хмару Tuya (1 запит), щоб показати хоч якийсь стан
+                        val nowC = System.currentTimeMillis()
+                        if (nowC - fs > 90_000L && nowC - (cloudAt[d.id] ?: 0L) > 15 * 60_000L) {
+                            cloudAt[d.id] = nowC
+                            val cs = Tuya.cloudStatus(d.id)
+                            if (cs != null) { cloudOn[d.id] = cs; Shared.log("Розетка ${d.name}: стан з хмари — " + (if (cs) "увімкнено" else "вимкнено")) }
+                        }
+                        if (cloudOn[d.id] != null && sOn[d.id] == null) sOn[d.id] = cloudOn[d.id]!!
                         if (System.currentTimeMillis() - (dbgAt[d.id] ?: 0L) > 120_000) { dbgAt[d.id] = System.currentTimeMillis(); Shared.log("Розетка ${d.name}: немає відповіді (${TuyaLocal.errs[d.id] ?: "немає IP"})") }
                     } else {
                         sOn[d.id] = (on == "true")
+                        cloudOn.remove(d.id)
                         failSince.remove(d.id)
                         if (failAlerted.remove(d.id)) { val tp = topic; thread { Net.publish("$tp-alerts", "Зв'язок з розеткою ${d.name} відновлено", "GridGuard", "default") } }
                         if ((dbgAt["d" + d.id] ?: 0L) == 0L) { dbgAt["d" + d.id] = 1L; Shared.log("DPS ${d.name}: ${TuyaLocal.lastDps[d.id]}") }
