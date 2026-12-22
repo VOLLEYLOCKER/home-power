@@ -54,7 +54,8 @@ object Updater {
             if (assets == null || assets.length() == 0) { info = "У релізі немає файлу"; return }
             if (!canInstall(ctx)) { info = "Є нова версія $remote, але не дозволено встановлення"; notifyText(ctx, "Є нова версія GridGuard. Відкрийте Налаштування і дозвольте оновлення"); return }
             info = "Завантажую версію $remote…"; stage = "Станція завантажує v$remote"; pct = 0
-            val f = File(ctx.cacheDir, "update.apk")
+            ctx.cacheDir.listFiles()?.filter { it.name.startsWith("update") && it.name.endsWith(".apk") }?.forEach { try { it.delete() } catch (_: Exception) {} }
+            val f = File(ctx.cacheDir, "update-$remote-${System.currentTimeMillis() / 1000}.apk")
             val d = get(assets.getJSONObject(0).getString("browser_download_url"))
             d.connectTimeout = 15000; d.readTimeout = 60000
             val total = d.contentLengthLong
@@ -73,6 +74,8 @@ object Updater {
 
     private fun install(ctx: Context, f: File) {
         val pi = ctx.packageManager.packageInstaller
+        // Старі незавершені сесії (їх лишають попередні спроби й подвійні запуски) блокують файл: «Session file in use». Закриваємо всі.
+        try { for (si in pi.mySessions) { try { pi.abandonSession(si.sessionId) } catch (_: Exception) {} } } catch (_: Exception) {}
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         val id = pi.createSession(params)
