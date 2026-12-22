@@ -164,7 +164,7 @@ class BridgeService : Service() {
         thread {
             val m = tu.cloudStatusMany(ids)
             for ((id, on) in m) { cloudOn[id] = on; if (sOn[id] == null) sOn[id] = on }
-            Shared.log("Хмара Tuya: стан ${m.size} з ${ids.size} розеток, всього запитів ${Tuya.cloudCalls}")
+            Shared.log("Хмара Tuya: стан ${m.size} з ${ids.size} розеток, всього запитів ${tu.cloudCalls}")
         }
     }
     private val cloudAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
