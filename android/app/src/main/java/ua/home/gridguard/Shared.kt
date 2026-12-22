@@ -5,14 +5,14 @@ import java.util.Date
 import java.util.Locale
 
 object Shared {
-    /** Станцією може бути ТІЛЬКИ телефон біля інвертора (Galaxy A51). Усі інші пристрої завжди «перегляд»: два телефони-станції ламають Bluetooth і розетки. */
+    /** Станцією може бути ТІЛЬКИ телефон біля інвертора (Galaxy A51). Усі інші пристрої завжди «перегляд»: два телефони-сервера ламають Bluetooth і розетки. */
     fun stationAllowed(): Boolean = android.os.Build.MODEL.uppercase().startsWith("SM-A51")
     class Live(
         val ts: Long, val state: Int, val batt: Double, val inv: Double, val grid: Double,
         val pLoad: Int, val loadPct: Int, val loadA: Double, val gridA: Double
     )
 
-    /** Дані, які прийшли від станції дружині/з інтернету (режим перегляду). */
+    /** Дані, які прийшли від сервера дружині/з інтернету (режим перегляду). */
     class Remote(val ts: Long, val grid: Double, val batt: Double, val soc: Double, val pLoad: Int,
                  val leftMin: Int, val gridOk: Boolean, val outageStart: Long, val loadPct: Int)
 
@@ -31,12 +31,12 @@ object Shared {
     @Volatile var remote: Remote? = null
     @Volatile var remoteErr: String = ""
     class Sample(val ts: Long, val w: DoubleArray, val chg: Int, val inv: Int)
-    /** Останні ~години: потужність кожної розетки кожні 3 с (станція). */
+    /** Останні ~години: потужність кожної розетки кожні 3 с (сервер). */
     val ring = ArrayList<Sample>()
 
     /** Розетка для показу: on/w можуть бути null (невідомо). */
     class Sock(val id: String, val name: String, val on: Boolean?, val w: Double?, val cut: Boolean, val v: Double? = null, val a: Double? = null, val k: Double? = null)
-    /** Станція — локальний опит, перегляд — те, що прийшло від станції. */
+    /** Сервер — локальний опит, перегляд — те, що прийшло від сервера. */
     @Volatile var socks: List<Sock> = emptyList()
     @Volatile var chargeW: Int = 0   // потужність зарядки батарей від мережі, Вт
     @Volatile var curLoadLevel: Int = 0

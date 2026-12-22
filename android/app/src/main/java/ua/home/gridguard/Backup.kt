@@ -9,7 +9,7 @@ import java.io.InputStreamReader
 import java.io.OutputStream
 import java.io.OutputStreamWriter
 
-/** Один файл: налаштування, ключі розеток Tuya і вся історія. Для перенесення станції на інший телефон. */
+/** Один файл: налаштування, ключі розеток Tuya і вся історія. Для перенесення сервера на інший телефон. */
 object Backup {
     private val files = listOf("cfg", "tuya_lan")
 

@@ -472,7 +472,7 @@ class BridgeService : Service() {
         return ""
     }
 
-    /** Адреса станції в Tailscale (100.64.0.0/10), якщо Tailscale увімкнено на цьому телефоні. */
+    /** Адреса сервера в Tailscale (100.64.0.0/10), якщо Tailscale увімкнено на цьому телефоні. */
     private fun tsIp(): String {
         try {
             for (ni in NetworkInterface.getNetworkInterfaces()) for (a in ni.inetAddresses) {
@@ -532,7 +532,7 @@ class BridgeService : Service() {
     // ---------------- Розетки: опит по Wi-Fi, команди від інших телефонів ----------------
 
     private var wfAt = 0L; private var wfLast = ""; private var wfLogAt = 0L
-    /** Раз на хвилину: на якому діапазоні станція, який сигнал, чи видно роутер, скільки розеток на зв'язку. */
+    /** Раз на хвилину: на якому діапазоні сервер, який сигнал, чи видно роутер, скільки розеток на зв'язку. */
     private var routerProbed = false
     private var ipLogAt = 0L
     /** Одноразово: дивимось, що за роутер (сторінка входу), і пишемо в журнал — лише читання, нічого не змінюємо. */
@@ -573,7 +573,7 @@ class BridgeService : Service() {
                 if (gw.isNotEmpty()) gwOk = try { java.net.InetAddress.getByName(gw).isReachable(1500) } catch (_: Exception) { false }
                 val devs = Devices.list(this).filter { TuyaLocal.hasKey(it.id) }
                 val up = devs.count { sOn[it.id] != null }
-                val txt = "Wi-Fi станції: $band, канал $ch, $rssi дБм, роутер ${if (gwOk) "відповідає" else "НЕ відповідає"}, розеток на зв'язку $up з ${devs.size}"
+                val txt = "Wi-Fi сервера: $band, канал $ch, $rssi дБм, роутер ${if (gwOk) "відповідає" else "НЕ відповідає"}, розеток на зв'язку $up з ${devs.size}"
                 Shared.wifiInfo = txt; Shared.routerGw = gw
                 if (System.currentTimeMillis() - ipLogAt > 600_000L) { ipLogAt = System.currentTimeMillis()
                     Shared.log("IP розеток: " + Devices.list(this).joinToString("; ") { it.name + " " + (TuyaLocal.ipOf(it.id) ?: "немає") }) }
@@ -681,7 +681,7 @@ class BridgeService : Service() {
             }
             return "ok"
         }
-        if (id == "upd") { thread { Updater.check(applicationContext, true) }; return "Станція перевіряє оновлення" }
+        if (id == "upd") { thread { Updater.check(applicationContext, true) }; return "Сервер перевіряє оновлення" }
         if (id == "seq") { Devices.planRestore(this, 0); return "ok" }
         val ids = if (id == "all") Devices.list(this).filter { it.cut }.map { it.id } else listOf(id)
         var bad = 0

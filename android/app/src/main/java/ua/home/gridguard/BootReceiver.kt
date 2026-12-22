@@ -7,7 +7,7 @@ import android.content.Intent
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val p = context.getSharedPreferences("cfg", Context.MODE_PRIVATE)
-        // станція стартує завжди, якщо це не режим перегляду (раніше залежало від прапорця run, який міг скинутись)
+        // сервер стартує завжди, якщо це не режим перегляду (раніше залежало від прапорця run, який міг скинутись)
         if (Shared.stationAllowed() && p.getString("mode", "hub") != "view") {
             p.edit().putBoolean("run", true).apply()
             try {
@@ -19,7 +19,7 @@ class BootReceiver : BroadcastReceiver() {
                     nm.createNotificationChannel(android.app.NotificationChannel("alert", "Світло", android.app.NotificationManager.IMPORTANCE_HIGH))
                     val pi = android.app.PendingIntent.getActivity(context, 7, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), android.app.PendingIntent.FLAG_IMMUTABLE)
                     nm.notify(31, android.app.Notification.Builder(context, "alert").setSmallIcon(android.R.drawable.stat_sys_warning)
-                        .setContentTitle("GridGuard зупинений").setContentText("Натисніть, щоб запустити станцію").setContentIntent(pi).setAutoCancel(true).build())
+                        .setContentTitle("GridGuard зупинений").setContentText("Натисніть, щоб запустити сервер").setContentIntent(pi).setAutoCancel(true).build())
                 } catch (_: Exception) {}
             }
         }

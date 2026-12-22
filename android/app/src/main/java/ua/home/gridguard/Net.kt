@@ -4,7 +4,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Безкоштовна «пошта» ntfy.sh: телефон станції кладе туди дані, телефон дружини їх забирає. */
+/** Безкоштовна «пошта» ntfy.sh: телефон сервера кладе туди дані, телефон дружини їх забирає. */
 object Net {
     fun publish(topic: String, body: String, title: String? = null, priority: String? = null): String? {
         return try {

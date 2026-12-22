@@ -327,7 +327,7 @@ class MainActivity : Activity() {
         val v = cur()
         if (v == null) {
             col.addView(tv("Чекаю на дані…", 18f, Color.WHITE, true))
-            col.addView(tv(if (viewMode) (Shared.remoteErr.ifEmpty { "Жду дані від станції" }) else Shared.status, 13f, SEC))
+            col.addView(tv(if (viewMode) (Shared.remoteErr.ifEmpty { "Жду дані від сервера" }) else Shared.status, 13f, SEC))
             return
         }
         homeJson = homeJson(v)
@@ -371,7 +371,7 @@ class MainActivity : Activity() {
         val sa = org.json.JSONArray()
         for (d in Shared.socks) sa.put(JSONObject().put("id", d.id).put("name", d.name).put("cut", d.cut).put("on", if (d.on == null) JSONObject.NULL else d.on).put("w", d.w ?: 0.0))
         o.put("socks", sa)
-        val warn = if (viewMode) (if (lanOk()) (if (age > 30) "Станція не відповідає: ${dur(age)} тому" else null) else if (age > 1500) "Дані застарілі: ${dur(age)} тому" else "Через інтернет: оновлюється раз на 10 хв")
+        val warn = if (viewMode) (if (lanOk()) (if (age > 30) "Сервер не відповідає: ${dur(age)} тому" else null) else if (age > 1500) "Дані застарілі: ${dur(age)} тому" else "Через інтернет: оновлюється раз на 10 хв")
         else (if (age > 10) "Немає зв'язку з модулем (${dur(age)})" else null)
         o.put("warn", warn ?: "")
         val lvl = if (viewMode) Shared.loadLevel(v.p) else Shared.curLoadLevel
@@ -582,7 +582,7 @@ class MainActivity : Activity() {
     private fun socketsView(col: LinearLayout) {
         val c = card("Розетки", if (!viewMode) "наживо, по Wi-Fi вдома" else if (!lanOk()) "через інтернет" else if (Shared.viaTs) "Tailscale" else "наживо, по Wi-Fi вдома")
         val ss = Shared.socks
-        if (ss.isEmpty()) { c.addView(tv(if (viewMode) Shared.remoteErr.ifEmpty { "Чекаю дані від станції…" } else "Чекаю дані розеток (потрібні ключі Tuya і запущена станція)", 13f, SEC)); col.addView(c); powerCards(col); return }
+        if (ss.isEmpty()) { c.addView(tv(if (viewMode) Shared.remoteErr.ifEmpty { "Чекаю дані від сервера…" } else "Чекаю дані розеток (потрібні ключі Tuya і запущена сервер)", 13f, SEC)); col.addView(c); powerCards(col); return }
         if (Shared.wifiInfo.isNotEmpty()) c.addView(tv(Shared.wifiInfo, 11f, if (Shared.wifiInfo.contains("НЕ відповідає")) RED else SEC).apply { setPadding(0, dp(2), 0, dp(4)) })
         val modes = listOf("Вт", "В", "А", "кВт·год")
         c.addView(chipRow(*modes.mapIndexed { i, n -> chip(n, i == sMode) { sMode = i; render(true) } }.toTypedArray()))
@@ -658,15 +658,15 @@ class MainActivity : Activity() {
         } else if (Updater.available > Updater.version(this)) btn("Оновити до v${Updater.available}") {
             thread { Updater.check(applicationContext, true); h.post { render(true) } }
         }
-        if (viewMode) btn("Оновити станцію") { updateStationDialog() }
-        if (viewMode) btn("Показати лог станції") {
+        if (viewMode) btn("Оновити сервер") { updateStationDialog() }
+        if (viewMode) btn("Показати лог сервера") {
             thread {
                 val j = hubGet("/log", 6000)
                 h.post {
                     val tv = TextView(this); tv.textSize = 11f; tv.setPadding(24, 16, 24, 16); tv.setTextIsSelectable(true)
-                    tv.text = j?.optString("log") ?: "Станція не відповідає напряму (потрібна версія станції 25+ і Wi-Fi/Tailscale)"
+                    tv.text = j?.optString("log") ?: "Сервер не відповідає напряму (потрібна версія сервера 25+ і Wi-Fi/Tailscale)"
                     val sv = ScrollView(this); sv.addView(tv)
-                    AlertDialog.Builder(this).setTitle("Лог станції").setView(sv).setPositiveButton("Закрити", null).show()
+                    AlertDialog.Builder(this).setTitle("Лог сервера").setView(sv).setPositiveButton("Закрити", null).show()
                 }
             }
         }
@@ -700,9 +700,9 @@ class MainActivity : Activity() {
                 c.addView(CheckBox(this).apply { text = "Вимикати розетки, коли зникає світло"; setTextColor(Color.WHITE); isChecked = prefs.getBoolean("autocut", true)
                     setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("autocut", on).apply() } })
             }
-            sfield(c, if (viewMode) "Код станції (скопіюйте з телефону станції)" else "Код для дружини", "topic", "", false, prefs.getString("topic", "") ?: "")
+            sfield(c, if (viewMode) "Код сервера (скопіюйте з телефону сервера)" else "Код для дружини", "topic", "", false, prefs.getString("topic", "") ?: "")
             if (viewMode) {
-                val tsE = field(c, "Адреса станції в Tailscale (100.x.x.x) — необов'язково", prefs.getString("tsip", "") ?: "")
+                val tsE = field(c, "Адреса сервера в Tailscale (100.x.x.x) — необов'язково", prefs.getString("tsip", "") ?: "")
                 tsE.addTextChangedListener(object : android.text.TextWatcher {
                     override fun afterTextChanged(e: android.text.Editable?) { val v = e.toString().trim(); prefs.edit().putString("tsip", v).apply(); Shared.tsIp = v }
                     override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -715,7 +715,7 @@ class MainActivity : Activity() {
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, 102) } })
             col.addView(c)
             if (!viewMode) {
-                val rc = card("Роутер (для станції)")
+                val rc = card("Роутер (для сервера)")
                 val gw = Shared.routerGw
                 routerE = field(rc, "Адреса роутера (порожньо — шлюз ${if (gw.isEmpty()) "Wi-Fi" else gw})", prefs.getString("rtip", "")!!)
                 routerUE = field(rc, "Логін роутера", prefs.getString("rtuser", "")!!)
@@ -779,11 +779,11 @@ class MainActivity : Activity() {
 
     private fun updateStationDialog() {
         val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(48, 32, 48, 16)
-        val tvS = TextView(this); tvS.textSize = 15f; tvS.text = "З'єднуюсь зі станцією…"
+        val tvS = TextView(this); tvS.textSize = 15f; tvS.text = "З'єднуюсь із сервером…"
         val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); pb.isIndeterminate = true; pb.max = 100
         val tvV = TextView(this); tvV.textSize = 12f; tvV.setPadding(0, 16, 0, 0)
         col.addView(tvS); col.addView(pb); col.addView(tvV)
-        val dlg = AlertDialog.Builder(this).setTitle("Оновлення станції").setView(col).setPositiveButton("Закрити", null).create()
+        val dlg = AlertDialog.Builder(this).setTitle("Оновлення сервера").setView(col).setPositiveButton("Закрити", null).create()
         var alive = true
         dlg.setOnDismissListener { alive = false }
         dlg.show()
@@ -794,7 +794,7 @@ class MainActivity : Activity() {
         }
         thread {
             val first = hubGet("/s", 4000)
-            if (first == null || !first.has("ver")) { ui("Станція не відповідає напряму (потрібна версія станції 25+ і Wi-Fi/Tailscale)", 0); return@thread }
+            if (first == null || !first.has("ver")) { ui("Сервер не відповідає напряму (потрібна версія сервера 25+ і Wi-Fi/Tailscale)", 0); return@thread }
             val v0 = first.optLong("ver")
             hubGet("/c?id=upd&on=1", 8000)
             val t0 = System.currentTimeMillis()
@@ -804,19 +804,19 @@ class MainActivity : Activity() {
                 val j = hubGet("/s", 2500)
                 if (j == null) {
                     misses++
-                    if (misses >= 2) ui("Станція перезапускається…", -1, "було v$v0")
+                    if (misses >= 2) ui("Сервер перезапускається…", -1, "було v$v0")
                     continue
                 }
                 misses = 0
                 val v = j.optLong("ver", v0)
                 val st = j.optString("us", ""); val up = j.optInt("up", -1)
-                if (v > v0) { ui("✅ Станцію оновлено до v$v", 100, "було v$v0, тепер v$v", true); return@thread }
-                if (st == "Остання версія") { ui("Станція вже має останню версію v$v", 100, "оновлення не потрібне", true); return@thread }
+                if (v > v0) { ui("✅ Сервер оновлено до v$v", 100, "було v$v0, тепер v$v", true); return@thread }
+                if (st == "Остання версія") { ui("Сервер вже має останню версію v$v", 100, "оновлення не потрібне", true); return@thread }
                 if (st.startsWith("Помилка")) { ui(st, 0, "v$v"); return@thread }
                 if (st.isNotEmpty()) seenWork = true
-                ui(if (st.isEmpty()) "Чекаю відповіді станції…" else st, up, "зараз v$v" + (if (up >= 0) " · $up%" else ""))
+                ui(if (st.isEmpty()) "Чекаю відповіді сервера…" else st, up, "зараз v$v" + (if (up >= 0) " · $up%" else ""))
             }
-            if (alive) ui("Не дочекався завершення. Подивись «Показати лог станції»", 0)
+            if (alive) ui("Не дочекався завершення. Подивись «Показати лог сервера»", 0)
         }
     }
 
@@ -868,7 +868,7 @@ class MainActivity : Activity() {
         val lan = lanOk()
         if (viewerBusy || System.currentTimeMillis() - viewerAt < (if (lan) 4000 else 60000)) return
         val tp = prefs.getString("topic", "") ?: ""
-        if (tp.isBlank()) { Shared.remoteErr = "Введіть код станції в Налаштуваннях"; return }
+        if (tp.isBlank()) { Shared.remoteErr = "Введіть код сервера в Налаштуваннях"; return }
         if (Shared.hubIp.isEmpty()) Shared.hubIp = prefs.getString("hubip", "") ?: ""
         if (Shared.tsIp.isEmpty()) Shared.tsIp = prefs.getString("tsip", "") ?: ""
         viewerBusy = true; viewerAt = System.currentTimeMillis()
@@ -899,7 +899,7 @@ class MainActivity : Activity() {
                         last = j
                     }
                     if (last != null) { if (!done) parseRemote(last) }
-                    else if (!done) Shared.remoteErr = "Від станції ще немає даних (за 12 годин)"
+                    else if (!done) Shared.remoteErr = "Від сервера ще немає даних (за 12 годин)"
                 } catch (e: Exception) { if (!done) Shared.remoteErr = "Помилка: " + e.message }
             }
             viewerBusy = false

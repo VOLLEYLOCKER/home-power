@@ -43,7 +43,7 @@ object Updater {
     fun check(ctx: Context, manual: Boolean) {
         if (busy) return
         busy = true
-        stage = "Станція перевіряє оновлення"; pct = -1
+        stage = "Сервер перевіряє оновлення"; pct = -1
         try {
             val c = get(API)
             if (c.responseCode !in 200..299) { info = "GitHub: код ${c.responseCode}"; stage = "Помилка: " + info; return }
@@ -56,7 +56,7 @@ object Updater {
             if (assets == null || assets.length() == 0) { info = "У релізі немає файлу"; return }
             if (!manual && (Shared.live?.grid ?: 230.0) < 100.0) { info = "Є версія $remote, поставлю коли буде світло"; return }
             if (!canInstall(ctx)) { info = "Є нова версія $remote, але не дозволено встановлення"; notifyText(ctx, "Є нова версія GridGuard. Відкрийте Налаштування і дозвольте оновлення"); return }
-            info = "Завантажую версію $remote…"; stage = "Станція завантажує v$remote"; pct = 0
+            info = "Завантажую версію $remote…"; stage = "Сервер завантажує v$remote"; pct = 0
             ctx.cacheDir.listFiles()?.filter { it.name.startsWith("update") && it.name.endsWith(".apk") }?.forEach { try { it.delete() } catch (_: Exception) {} }
             val f = File(ctx.cacheDir, "update-$remote-${System.currentTimeMillis() / 1000}.apk")
             val d = get(assets.getJSONObject(0).getString("browser_download_url"))
@@ -68,7 +68,7 @@ object Updater {
             } }
             if (f.length() < 100_000) { info = "Файл оновлення пошкоджено"; return }
             Shared.log("Оновлення: файл завантажено (${f.length() / 1024} КБ), передаю системі")
-            stage = "Станція встановлює v$remote"; pct = -1
+            stage = "Сервер встановлює v$remote"; pct = -1
             install(ctx, f)
             info = "Чекаю відповіді системи про версію $remote…"
         } catch (e: Exception) { info = "Оновлення: " + e.message; stage = "Помилка: " + e.message; pct = -1 }
@@ -92,7 +92,7 @@ object Updater {
                         @Suppress("DEPRECATION") val act = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                         if (act != null) {
                             act.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            info = "Підтвердіть встановлення у вікні системи"; stage = "Потрібне підтвердження на станції (система просить)"
+                            info = "Підтвердіть встановлення у вікні системи"; stage = "Потрібне підтвердження на сервера (система просить)"
                             try { c.startActivity(act) } catch (_: Exception) {}
                             val pend = PendingIntent.getActivity(c, 1, act, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                             notifyText(c, "Натисніть, щоб встановити оновлення GridGuard", pend)

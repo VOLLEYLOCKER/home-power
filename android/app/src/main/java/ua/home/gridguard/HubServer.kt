@@ -8,7 +8,7 @@ import java.net.Socket
 import java.net.URLDecoder
 import kotlin.concurrent.thread
 
-/** Маленький сервер станції в домашній мережі: інші телефони вдома беруть дані й керують розетками напряму (без інтернету і хмари). */
+/** Маленький сервер сервера в домашній мережі: інші телефони вдома беруть дані й керують розетками напряму (без інтернету і хмари). */
 class HubServer(private val topic: String, private val state: () -> JSONObject, private val cmd: (String, Boolean) -> String, private val extra: (String, Map<String, String>) -> JSONObject?) {
     @Volatile private var ss: ServerSocket? = null
 
@@ -18,7 +18,7 @@ class HubServer(private val topic: String, private val state: () -> JSONObject, 
                 val s = ServerSocket(8787)
                 ss = s
                 while (true) { val c = s.accept(); thread { handle(c) } }
-            } catch (e: Exception) { if (ss?.isClosed != true) Shared.log("Сервер станції: " + e.message) }
+            } catch (e: Exception) { if (ss?.isClosed != true) Shared.log("Сервер сервера: " + e.message) }
         }
     }
 
