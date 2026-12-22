@@ -49,8 +49,19 @@ object TuyaLocal {
     }
 
     private fun remember(id: String, ip: String, v: Int) {
+        if (conn[id]?.first != ip) dropConn(id)
         conn[id] = ip to v
         p()?.edit()?.putString("ip_$id", ip)?.putInt("ver_$id", v)?.apply()
+    }
+
+    // Постійні з'єднання: одне відкрите з'єднання на розетку, щоб команда «вимкнути» йшла миттєво (без нового підключення й узгодження ключів)
+    private val live = ConcurrentHashMap<String, TuyaLan>()
+    private val locks = ConcurrentHashMap<String, Any>()
+    private fun lockOf(id: String) = locks.getOrPut(id) { Any() }
+    private fun dropConn(id: String) { live.remove(id)?.close() }
+    private fun <T> withConn(id: String, c: Pair<String, Int>, ms: Int, f: (TuyaLan) -> T): T = synchronized(lockOf(id)) {
+        val l = live[id] ?: TuyaLan(c.first, id, key(id), c.second, ms).also { live[id] = it }
+        try { f(l) } catch (e: Exception) { dropConn(id); throw e }
     }
 
     val failCnt = ConcurrentHashMap<String, Int>()
@@ -68,7 +79,7 @@ object TuyaLocal {
         val tryOnce = {
             val c = loadCache(id)
             if (c == null) null else try {
-                TuyaLan(c.first, id, key(id), c.second, 3000).use { l ->
+                withConn(id, c, 3000) { l ->
                     val m = l.query()
                     lastDps[id] = m.toString()
                     val p19 = m["19"]?.toDoubleOrNull()
@@ -105,11 +116,13 @@ object TuyaLocal {
             val c = loadCache(id)
             if (c != null) {
                 try {
-                    TuyaLan(c.first, id, key(id), c.second, 3000).use { l -> if (l.setSwitch("1", on)) return true }
+                    if (withConn(id, c, 2000) { l -> l.setSwitch("1", on) }) return true
                 } catch (_: Exception) {}
+                dropConn(id)
+                if (attempt == 0) continue // старе з'єднання могло протухнути: одразу пробуємо нове
             }
-            if (attempt == 0) discover(false, setOf(id))
-            else Thread.sleep(700)
+            if (attempt == 1) discover(false, setOf(id))
+            else Thread.sleep(500)
         }
         return false
     }
@@ -119,7 +132,7 @@ object TuyaLocal {
     fun setCountdown(id: String, sec: Int): Boolean {
         if (!hasKey(id)) return false
         val c = loadCache(id) ?: return false
-        return try { TuyaLan(c.first, id, key(id), c.second, 1500).use { l -> l.setInt("9", sec) } } catch (_: Exception) { false }
+        return try { withConn(id, c, 1500) { l -> l.setInt("9", sec) } } catch (_: Exception) { false }
     }
 
     /** Слухаємо оголошення пристроїв (UDP 6666/6667): там є id, IP і версія протоколу. id -> (ip, версія) */

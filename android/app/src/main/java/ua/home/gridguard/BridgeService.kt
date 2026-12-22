@@ -750,6 +750,18 @@ class BridgeService : Service() {
     private fun onLost() {
         Shared.log("СВІТЛО ЗНИКЛО")
         Shared.gridOk = false
+        // ШВИДКЕ вимкнення: усі важкі розетки одночасно, по постійних Wi-Fi з'єднаннях, ще до будь-яких інших дій
+        if (autoCut) for (d in Devices.list(this).filter { it.cut }) {
+            if (!TuyaLocal.hasKey(d.id)) continue
+            thread {
+                val t0 = System.currentTimeMillis()
+                if (TuyaLocal.setSwitch(d.id, false)) {
+                    synchronized(wasOn) { if (sOn[d.id] != false) wasOn.add(d.id); cutOk.add(d.id) }
+                    sOn[d.id] = false; cutByApp = true; saveCutState()
+                    Shared.log("Швидко вимкнено ${d.name}: ${System.currentTimeMillis() - t0} мс")
+                }
+            }
+        }
         Shared.outageStart = System.currentTimeMillis() / 1000
         try { Shared.outageStart = db.beginOutage(Shared.outageStart) } catch (_: Exception) {}
         val tp = topic
