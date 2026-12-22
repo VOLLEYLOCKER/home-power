@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=467,user-scalable=no">
+<style>
+:root{--bg:#111723;--card:#1e2832;--tile:#1c2630;--line:#2b3744;--sec:#8e9aa8;--grn:#4fd187;--teal:#3dc1b4;--amb:#f0a020;--red:#e5534b}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:#fff;font-family:Roboto,"Segoe UI",system-ui,sans-serif}
+body{padding:14px 14px 22px;-webkit-user-select:none;user-select:none}
+.hd{display:flex;align-items:center;justify-content:space-between;padding:6px 4px 10px}
+.hd h1{font-size:18px;font-weight:700;letter-spacing:.2px}
+.hd small{display:block;font-size:11px;white-space:nowrap;color:var(--sec);margin-top:2px}
+.pill{font-size:11.5px;font-weight:600;color:var(--grn);border:1px solid #1f8f5d;background:rgba(47,214,130,.09);border-radius:16px;padding:6px 10px;white-space:nowrap}
+.pill.bad{color:var(--red);border-color:#9b3b36;background:rgba(229,83,75,.1)}
+.mode{height:29px;border:1px solid var(--line);background:#171f29;border-radius:8px;display:flex;align-items:center;padding:0 10px;font-size:12.5px;color:#dfe6ee;margin-bottom:12px}
+.card{background:var(--card);border:1px solid #28343f;border-radius:14px;padding:12px;margin-bottom:10px}
+.main{padding:12px 12px 10px}
+.row{display:flex;align-items:center}
+.ring{position:relative;width:165px;height:165px;flex:none}
+.ring svg{position:absolute;inset:0}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.ring .big{font-size:46px;font-weight:700;line-height:1;margin-top:-2px}
+.ring .s1{font-size:9.5px;color:var(--grn);margin-top:6px;font-weight:500}
+.ring .s2{font-size:9.5px;color:var(--sec);margin-top:4px}
+.flow{flex:1;min-width:0;height:165px;margin-left:2px}
+.chips{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:6px}
+.chip{font-size:10.5px;color:#dfe6ee;background:#18212a;border:1px solid var(--line);border-radius:14px;padding:5px 9px;white-space:nowrap}
+.src{font-size:10px;font-weight:500;color:var(--grn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.src i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--grn);margin-right:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.tile{background:var(--tile);border:1px solid #28343f;border-radius:14px;padding:11px 12px;min-height:106px}
+.tile h3,.card h3{font-size:10.5px;font-weight:600;color:#c3ccd6;letter-spacing:0;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.tile h3 svg,.card h3 svg{width:13px;height:13px;stroke:var(--sec);fill:none;stroke-width:1.8}
+.val{font-size:23px;font-weight:700;margin-top:6px;line-height:1.1}
+.val.g{color:var(--teal)}
+.note{font-size:11px;color:var(--sec);margin-top:3px}
+.sep{border-top:1px solid var(--line);margin:8px 0 6px}
+.bar{height:7px;border-radius:4px;background:#2a3541;margin:9px 0 5px;overflow:hidden}
+.bar b{display:block;height:100%;background:linear-gradient(90deg,#33b5bd,#4fd187);border-radius:4px}
+.lr{display:flex;justify-content:space-between;font-size:11px;color:#c7d0da;margin-top:8px}
+.o2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.ob{border-radius:10px;padding:9px 10px;background:#2b3541}
+.ob.n{background:#3a362c}
+.ob .t{font-size:11px;color:#b6c0cb;display:flex;gap:5px;align-items:center}
+.ob.n .t{color:#f1b94a}
+.ob .v{font-size:15px;font-weight:700;margin-top:4px}
+.ob .u{font-size:10.5px;color:var(--sec);margin-top:2px}
+.ob.n .u{color:#f1a93a}
+.rt{font-size:11px;color:var(--sec);margin-left:auto}
+.cs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.cs div{background:#2b3541;border-radius:10px;padding:8px 10px}
+.cs small{display:block;font-size:10.5px;color:var(--sec)}
+.cs b{font-size:15px}
+.sk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.s{background:var(--tile);border:1px solid #28343f;border-radius:11px;padding:8px 8px 8px 10px;display:flex;align-items:center;gap:6px;min-height:46px}
+.s .n{flex:1;min-width:0}
+.s .nm{font-size:11.5px;color:#b6c0cb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s .w{font-size:15px;font-weight:700;margin-top:1px}
+.s.off .w{color:#9aa6b3}
+.s.bad .nm{color:var(--red)}
+.sw{width:40px;height:22px;border-radius:11px;background:#3a4553;position:relative;flex:none;transition:.2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on{background:#3cc4c8}.sw.on::after{left:20px}
+.dash{stroke-dasharray:3 5;animation:mv 1s linear infinite}
+@keyframes mv{to{stroke-dashoffset:-8}}
+.pulse{animation:pl 1.6s ease-in-out infinite}@keyframes pl{50%{opacity:.35}}
+</style></head><body>
+<div class="hd"><div><h1>БУДИНОК</h1><small id="sub"></small></div><div class="pill" id="pill"></div></div>
+<div class="mode" id="mode"></div>
+
+<div class="card main"><div class="row">
+  <div class="ring"><svg viewBox="0 0 146 146" width="165" height="165"><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fd187"/><stop offset="1" stop-color="#3dc1b4"/></linearGradient></defs>
+   <circle cx="73" cy="73" r="63" fill="none" stroke="#1f2b35" stroke-width="12"/>
+   <circle id="arc" cx="73" cy="73" r="63" fill="none" stroke="url(#gr)" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 396" transform="rotate(-90 73 73)"/></svg>
+   <div class="c"><div class="big" id="soc"></div><div class="s1" id="s1"></div><div class="s2" id="s2"></div></div></div>
+  <svg class="flow" id="flow" viewBox="0 0 250 165" onclick="Android.tab(2)">
+   <g id="fl"></g>
+  </svg></div>
+  <div class="chips"><div class="chip" id="chip"></div><div class="src" id="src"></div></div>
+</div>
+
+<div class="grid">
+ <div class="tile"><h3><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>СПОЖИВАННЯ БУДИНКУ</h3><div class="val" id="home"></div>
+   <svg id="spark" viewBox="0 0 160 34" preserveAspectRatio="none" style="width:100%;height:34px;margin-top:4px"></svg><div class="note" id="homeN"></div></div>
+ <div class="tile"><h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>ВІЛЬНИЙ РЕЗЕРВ</h3><div class="val g" id="free"></div>
+   <div class="lr"><span id="fl1"></span><span id="fl2"></span></div><div class="bar"><b id="fbar"></b></div><div class="note" id="fnote"></div></div>
+ <div class="tile"><h3><svg viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3c0 5 10 6 10 9s-10 4-10 9M17 3c0 5-10 6-10 9"/></svg>АВТОНОМНІСТЬ</h3><div class="val" id="aut"></div><div class="note" id="autN"></div><div class="sep"></div><div class="note" id="autL"></div></div>
+ <div class="tile"><h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.2c-.6-.8-1.5-1.2-2.5-1.2-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1.100 2-2.500 2c-1 0-1.900-.4-2.500-1.200M12 6.500v11"/></svg>ВИТРАТИ ТА ТАРИФ</h3><div class="val" id="cost"></div><div class="note" id="costN"></div><div class="sep"></div><div class="note" id="tar"></div></div>
+</div>
+
+<div class="card" id="chc" style="display:none"><h3 id="cht"></h3><div class="val" id="chv" style="margin-top:6px"></div><div class="cs" id="chg"></div></div>
+
+<div class="card"><h3><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="ot"></span></h3><div class="o2" id="o2"></div></div>
+
+<div class="card" onclick="Android.tab(2)"><h3><svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0V8zM12 17v4"/></svg>КЕРУВАННЯ РОЗЕТКАМИ<span class="rt">усі ›</span></h3><div class="sk" id="sk"></div></div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+function f(x,n){return Number(x).toFixed(n==null?1:n).replace('.',',')}
+function kw(w){return f(w/1000,2)}
+function dur(m){m=Math.max(0,Math.round(m));return m>=60?Math.floor(m/60)+' год '+(m%60)+' хв':m+' хв'}
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+var IC={
+ pylon:function(x,y,c){return '<g stroke="'+c+'" stroke-width="2" fill="none" stroke-linecap="round" transform="translate('+x+','+y+')"><path d="M0-15L-10 15M0-15L10 15M-6-3h12M-8 7h16M-5-9l10 12M5-9L-5 3M-8 7l16 8M8 7l-16 8"/><path d="M-9-12h18" /></g>'},
+ inv:function(x,y,c){return '<g transform="translate('+x+','+y+')" fill="none" stroke="'+c+'" stroke-width="2" stroke-linecap="round"><rect x="-15" y="-15" width="30" height="30" rx="5"/><path d="M-9 9L9-9M-10-6h6M-7-9v6M4 8h6"/></g>'},
+ bat:function(x,y,c,p){var w=Math.max(0,Math.min(100,p))/100*20;return '<g transform="translate('+x+','+y+')"><rect x="-15" y="-9" width="28" height="18" rx="3" fill="none" stroke="#9aa6b3" stroke-width="2"/><rect x="13" y="-3" width="3" height="6" fill="#9aa6b3"/><rect x="-12" y="-6" width="'+w+'" height="12" rx="1.5" fill="'+c+'"/></g>'},
+ house:function(x,y,c){return '<g transform="translate('+x+','+y+')" fill="none" stroke="'+c+'" stroke-width="2" stroke-linejoin="round"><path d="M-15 0L0-15L15 0M-11-3v17h22V-3"/><path d="M-3 14v-8h6v8"/></g>'}
+};
+function arrow(x1,y1,x2,y2,c,on,head){
+  if(!on)return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="#3a4553" stroke-width="2.5" stroke-linecap="round"/>';
+  var s='<line class="dash" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width="2.5" stroke-linecap="round"/>';
+  if(head){var d=x2>x1?1:-1;s+='<path d="M'+x2+' '+y2+'l'+(-6*d)+' -4.500v9z" fill="'+c+'"/>'}
+  return s}
+var HIST=[];
+function setData(d){
+  var ok=d.ok,G='#4fd187',A='#f0a020',R='#e5534b';
+  $('sub').textContent='Must 3.2 кВт · оновл. '+d.upd;
+  $('sub').style.color=d.stale?R:'';
+  var p=$('pill');p.className='pill'+(ok?'':' bad');
+  p.textContent=ok?('✓ МЕРЕЖА'+(d.chg>50?' · ЗАРЯДКА':'')+' · '+d.gridV+'V'):'БЕЗ СВІТЛА · РОЗРЯД';
+  $('mode').textContent=ok?'Режим: від мережі'+(d.chg>50?' · заряджаю батарею':' · батарея в резерві'):'Режим: від батареї'+(d.outDur?' · без світла '+d.outDur:'');
+  // кільце
+  var C=2*Math.PI*63,soc=Math.max(0,Math.min(100,d.soc));
+  $('arc').setAttribute('stroke-dasharray',(C*soc/100)+' '+C);
+  $('arc').setAttribute('stroke',soc<20?R:'url(#gr)');
+  $('soc').textContent=Math.round(soc)+'%';
+  var s1=$('s1'),s2=$('s2');
+  if(ok&&d.chg>50){s1.textContent='+'+f(d.chg/1000,1)+' кВт · Заряджається';s1.style.color=G;s2.textContent=soc>=99.5?'повна':'⏱ '+dur((100-soc)/100*d.cap/d.chg*60)+' до 100%'}
+  else if(!ok){s1.textContent='−'+f(d.home/1000,2)+' кВт · Розряд';s1.style.color=A;s2.textContent=d.battV+' V'}
+  else{s1.textContent='Резерв';s1.style.color='#8e9aa8';s2.textContent=soc>=99.5?'повна':d.battV+' V'}
+  // схема
+  var X1=26,X2=122,X3=218,Y=30,YH=122,on=ok?G:A,h='';
+  h+=IC.pylon(X1,Y,ok?G:'#5b6672');
+  h+=arrow(X1+18,Y,X2-22,Y,G,ok,true);
+  h+=IC.inv(X2,Y,ok?'#5aa9f0':A);
+  if(ok&&d.chg>50)h+=arrow(X2+20,Y,X3-22,Y,G,true,true);
+  else if(!ok)h+=arrow(X3-22,Y,X2+20,Y,A,true,true);
+  else h+=arrow(X2+20,Y,X3-22,Y,G,false,false);
+  h+=IC.bat(X3,Y,soc<20?R:G,soc);
+  var lab=function(x,y,a,b){return '<text x="'+x+'" y="'+y+'" fill="#8e9aa8" font-size="9" text-anchor="middle">'+a+'</text><text x="'+x+'" y="'+(y+13)+'" fill="#fff" font-size="11.5" font-weight="600" text-anchor="middle">'+b+'</text>'};
+  h+=lab(X1,Y+32,'МЕРЕЖА',ok?d.gridV+'V':'немає');
+  h+=lab(X2,Y+32,'ІНВЕРТОР',kw(ok?d.home+Math.max(0,d.chg):d.home)+' кВт');
+  h+=lab(X3,Y+32,'БАТАРЕЯ',Math.round(soc)+'%');
+  h+='<path d="M'+X2+' '+(Y+50)+'V'+(YH)+'H'+(X3-26)+'" fill="none" stroke="'+on+'" stroke-width="2.500" stroke-linecap="round" class="dash"/><path d="M'+(X3-26)+' '+YH+'l-6 -4.500v9z" fill="'+on+'" transform="translate(6,0)"/>';
+  h+=IC.house(X3,YH-2,'#5aa9f0');
+  h+=lab(X3,YH+22,'БУДИНОК',kw(d.home)+' кВт');
+  $('fl').innerHTML=h;
+  $('chip').textContent=d.battV+' В · '+f(d.cap/1000,1)+' кВт·год';
+  $('src').innerHTML='<i style="background:'+on+'"></i>'+(ok?'ЖИВЛЕННЯ: ВІД МЕРЕЖІ'+(d.chg>50?' (зарядка + дім)':''):'ЖИВЛЕННЯ: ВІД БАТАРЕЇ');
+  $('src').style.color=on;
+  // плитки
+  $('home').textContent=kw(d.home)+' кВт';
+  HIST.push(d.home);if(d.hist&&d.hist.length)HIST=d.hist;while(HIST.length>60)HIST.shift();
+  var mx=Math.max.apply(null,HIST.concat([1])),pts=HIST.map(function(v,i){return (HIST.length>1?i*160/(HIST.length-1):0).toFixed(1)+','+(32-v/mx*28).toFixed(1)}).join(' ');
+  $('spark').innerHTML='<defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3dc1b4" stop-opacity=".35"/><stop offset="1" stop-color="#3dc1b4" stop-opacity="0"/></linearGradient></defs><polygon points="0,34 '+pts+' 160,34" fill="url(#sg)"/><polyline points="'+pts+'" fill="none" stroke="#3dc1b4" stroke-width="2" vector-effect="non-scaling-stroke"/>';
+  $('homeN').textContent=d.homeNote;
+  var fr=Math.max(0,3200-d.home);
+  $('free').textContent='+'+kw(fr)+' кВт';$('fl1').textContent=kw(d.home)+' кВт';$('fl2').textContent='3,2 кВт';
+  $('fbar').style.width=Math.min(100,d.home/32)+'%';$('fnote').textContent='Можна додати до 3,2 кВт';
+  $('aut').textContent=dur(d.autMin);$('autN').textContent='При поточному '+kw(d.load)+' кВт';
+  $('autL').textContent='До '+dur(d.autLite)+' при '+d.liteW+' Вт (без важких)';
+  $('cost').textContent=f(d.perH,2)+' ₴ / год';$('costN').textContent='Сьогодні: '+f(d.dayUah,2)+' ₴ · '+f(d.dayWh/1000,1)+' кВт·год';
+  $('tar').textContent='Тариф: '+f(d.tar,2)+' ₴ / кВт·год';
+  // зарядка
+  var cs=d.cs;if(cs){$('chc').style.display='';$('cht').textContent=(cs.active?'ЗАРЯДКА ЗАРАЗ':'ОСТАННЯ ЗАРЯДКА')+'  '+cs.time;
+    $('chv').textContent=(cs.ds>=0?'+':'')+Math.round(cs.ds)+'%  ('+Math.round(cs.s0)+'% → '+Math.round(cs.s1)+'%)';
+    var cell=function(a,b){return '<div><small>'+a+'</small><b>'+b+'</b></div>'};
+    $('chg').innerHTML=cell('Напруга',f(cs.v0)+' → '+f(cs.v1)+' V')+cell('З мережі',cs.wh>=1000?f(cs.wh/1000,1)+' кВт·год':Math.round(cs.wh)+' Вт·год')+cell('Вартість',f(cs.uah,2)+' ₴')+cell('Час',cs.dur)}
+  else $('chc').style.display='none';
+  // відключення
+  $('ot').textContent='ГРАФІК ВІДКЛЮЧЕНЬ (ДТЕК 17.1)';
+  var l=d.last?('<div class="v">'+d.last.t+'</div><div class="u">тривало '+d.last.d+'</div>'):'<div class="v">ще не було</div>';
+  var n=d.next?('<div class="v">'+d.next.t+'</div><div class="u">'+d.next.u+'</div>'):'<div class="v">немає даних</div>';
+  $('o2').innerHTML='<div class="ob"><div class="t">🕒 Останнє відключення:</div>'+l+'</div><div class="ob n"><div class="t">⚠ Наступне:</div>'+n+'</div>';
+  // розетки
+  setTimeout(function(){Android.height(Math.ceil(document.body.getBoundingClientRect().height)+6)},50);
+  $('sk').innerHTML=(d.socks||[]).map(function(s){
+    var bad=s.on===null,cl='s'+(bad?' bad':s.on?'':' off');
+    return '<div class="'+cl+'"><div class="n"><div class="nm">'+esc(s.name)+'</div><div class="w">'+(bad?'нема зв\'язку':Math.round(s.w)+' Вт')+'</div></div><div class="sw'+(s.on?' on':'')+'" data-id="'+s.id+'" data-on="'+(s.on?1:0)+'"></div></div>'}).join('');
+}
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.sw');if(t){e.stopPropagation();var on=t.getAttribute('data-on')!=='1';t.classList.toggle('on',on);t.setAttribute('data-on',on?1:0);Android.toggle(t.getAttribute('data-id'),on)}},true);
+if(typeof Android==='undefined')window.Android={tab:function(){},toggle:function(){},height:function(){}};
+</script></body></html>
