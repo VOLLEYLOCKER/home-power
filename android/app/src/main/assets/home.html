@@ -805,6 +805,26 @@
 .dimw{fill:none;stroke:#2b3d4c;stroke-width:3;stroke-dasharray:3 6;stroke-linecap:round}
 .scn{display:block;margin-top:2px}
 @media (prefers-reduced-motion:reduce){.wv,.bob,.dr{animation:none}}
+
+#dh{position:fixed;inset:0;background:#0b1218;z-index:50;display:none;overflow:auto;padding:14px 16px 30px;color:#e8f0f7;font-family:inherit}
+#dh.open{display:block}
+#dh .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#dh .hd b{font-size:20px}#dh .x{font-size:26px;padding:4px 10px;color:#8fa3b5}
+#dh .pw{width:46px;height:46px;border-radius:50%;border:2px solid #2a3a48;background:#111b24;color:#8fa3b5;font-size:22px}
+#dh .pw.on{background:#2ce59b;color:#05241a;border-color:#2ce59b}
+#dh .ring{position:relative;width:230px;height:230px;margin:6px auto 4px}
+#dh .ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#dh .ring .c small{color:#8fa3b5;font-size:13px}#dh .ring .c b{font-size:46px}
+#dh .badge{display:inline-block;background:#16324a;color:#7cc4ff;border-radius:12px;padding:3px 12px;font-size:14px;margin-top:4px}
+#dh .row{background:#111b24;border-radius:16px;padding:12px 14px;margin-top:10px}
+#dh .row .t{color:#8fa3b5;font-size:13px;margin-bottom:8px}
+#dh .btns{display:flex;gap:8px;flex-wrap:wrap}
+#dh .btns button{flex:1;min-width:64px;padding:12px 8px;border-radius:12px;border:1.5px solid #2a3a48;background:#0f1922;color:#e8f0f7;font-size:15px}
+#dh .btns button.sel{background:#2ce59b;color:#05241a;border-color:#2ce59b;font-weight:700}
+#dh .stp{display:flex;align-items:center;justify-content:center;gap:22px}
+#dh .stp button{width:52px;height:52px;border-radius:50%;border:1.5px solid #2a3a48;background:#0f1922;color:#e8f0f7;font-size:26px}
+#dh .stp b{font-size:30px;min-width:90px;text-align:center}
+#dh .note{color:#8fa3b5;font-size:12.5px;margin-top:12px;text-align:center}
 </style></head><body>
 <div id="clip" style="width:100%;overflow:hidden;position:relative"><div class="widget-shell" id="shell"><div class="content">
  <div id="lvl" style="display:none;border-radius:12px;padding:10px 12px;font-size:12px;font-weight:700"></div><div id="warn" style="display:none;color:#ef4444;font-size:11px;padding:0 4px"></div>
@@ -908,7 +928,7 @@ function setData(d){
   if(Date.now()-LASTT>2500){
     Array.prototype.slice.call(box.children).forEach(function(c){if(ids.indexOf(c.getAttribute('data-id'))<0)box.removeChild(c)});
     (d.socks||[]).forEach(function(s,i){
-      var unk=s.on===null,lock=!unk&&!s.on&&s.cut&&!ok;
+      var unk=s.on===null,lock=!unk&&!s.on&&s.cut&&!ok&&s.id!=='bf4ffa26cf268e7fabyum7';
       var c=box.querySelector('[data-id="'+s.id+'"]');
       if(!c){c=document.createElement('div');c.setAttribute('data-id',s.id);c.innerHTML='<div class="socket-info"><div class="socket-name"></div><div class="socket-nums"></div><div class="socket-st"></div></div><div class="switch"></div>';box.appendChild(c)}
       c.className='socket-card'+(lock?' locked':'');c.style.opacity='';
@@ -930,7 +950,39 @@ function setData(d){
 }
 var LASTT=0;document.addEventListener('touchstart',function(){LASTT=Date.now()},{passive:true});var DX=0,DY=0;document.addEventListener('touchstart',function(e){DX=e.touches[0].clientX;DY=e.touches[0].clientY},{passive:true});
 var MOVED=false;document.addEventListener('touchmove',function(e){if(Math.abs(e.touches[0].clientX-DX)>10||Math.abs(e.touches[0].clientY-DY)>10)MOVED=true},{passive:true});document.addEventListener('touchend',function(){setTimeout(function(){MOVED=false},350)},{passive:true});
-document.addEventListener('click',function(e){if(MOVED)return;var c=e.target.closest&&e.target.closest('.socket-card');if(c){if(c.getAttribute('data-lock')==='1'){return}var on=c.getAttribute('data-on')!=='1';c.setAttribute('data-on',on?1:0);var sw=c.querySelector('.switch');sw.classList.toggle('on',on);c.style.opacity='.7';LASTT=Date.now();Android.toggle(c.getAttribute('data-id'),on)}});
+document.addEventListener('click',function(e){if(MOVED)return;var c=e.target.closest&&e.target.closest('.socket-card');if(c){if(c.getAttribute('data-id')==='bf4ffa26cf268e7fabyum7'){dhOpen();return}if(c.getAttribute('data-lock')==='1'){return}var on=c.getAttribute('data-on')!=='1';c.setAttribute('data-on',on?1:0);var sw=c.querySelector('.switch');sw.classList.toggle('on',on);c.style.opacity='.7';LASTT=Date.now();Android.toggle(c.getAttribute('data-id'),on)}});
 $('plq').addEventListener('click',function(){Android.tab(1)});$('o2').addEventListener('click',function(){Android.tab(1)});$('house').addEventListener('click',function(){if(MOVED)return;setHouse(HI+1);Android.house(HI)});
 if(typeof Android==='undefined')window.Android={house:function(){},tab:function(){},toggle:function(){},height:function(){}};
-</script></body></html>
+</script>
+<div id="dh"><div class="hd"><span class="x" id="dhx">‹</span><b>Осушувач</b><button class="pw" id="dhp">⏻</button></div>
+<div style="text-align:center"><div class="ring"><svg viewBox="0 0 230 230" width="230" height="230"><circle cx="115" cy="115" r="100" fill="none" stroke="#1b2a37" stroke-width="14"/><circle id="dhr" cx="115" cy="115" r="100" fill="none" stroke="#2ce59b" stroke-width="14" stroke-linecap="round" stroke-dasharray="628" stroke-dashoffset="628" transform="rotate(-90 115 115)"/></svg>
+<div class="c"><small id="dhs">Поточна вологість</small><b id="dhh">—</b><span class="badge" id="dhb">Задано —</span></div></div>
+<div style="color:#8fa3b5;margin-top:2px">Температура <b id="dht" style="color:#e8f0f7">—</b> °C</div></div>
+<div class="row"><div class="t">Задана вологість</div><div class="stp"><button id="dhm">−</button><b id="dhv">—</b><button id="dhpl">+</button></div></div>
+<div class="row"><div class="t">Режим</div><div class="btns" id="dhmode"><button data-v="dehumidify">Осушення</button><button data-v="drying">Сушіння</button></div></div>
+<div class="row"><div class="t">Вентилятор</div><div class="btns" id="dhfan"><button data-v="1">Низька</button><button data-v="2">Висока</button></div></div>
+<div class="row"><div class="t">Таймер вимкнення <span id="dhtl"></span></div><div class="btns" id="dhtm"><button data-v="0">Немає</button><button data-v="60">1 год</button><button data-v="120">2 год</button><button data-v="240">4 год</button><button data-v="480">8 год</button></div></div>
+<div class="note">Під час відключення світла осушувач сам вимикається (200 Вт), але тут його можна ввімкнути, і він працюватиме.</div></div>
+<script>
+var DHS={},DHT=null,DHBUSY=0;
+function dhOpen(){$('dh').classList.add('open');dhRefresh();DHT=setInterval(dhRefresh,2000)}
+function dhClose(){$('dh').classList.remove('open');clearInterval(DHT)}
+function dhRefresh(){if(Date.now()-DHBUSY<2500)return;try{DHS=JSON.parse(Android.dh())}catch(e){DHS={}}dhDraw()}
+function dhSend(dp,raw){DHBUSY=Date.now();Android.dhCmd(dp,String(raw))}
+function dhDraw(){var s=DHS,on=!!s.on;$('dhp').className='pw'+(on?' on':'');
+ $('dhh').textContent=s.ok&&on?s.hum+'%':(s.ok?'Вимк.':'—');$('dhs').textContent=on?'Поточна вологість':'Живлення вимкнено';
+ $('dhb').textContent='Задано '+(s.set!=null?s.set+'%':'—');$('dht').textContent=s.temp!=null?s.temp:'—';$('dhv').textContent=s.set!=null?s.set+'%':'—';
+ $('dhr').setAttribute('stroke-dashoffset',628-628*Math.min(100,s.hum||0)/100);
+ Array.prototype.forEach.call($('dhmode').children,function(b){b.className=b.getAttribute('data-v')===s.mode?'sel':''});
+ Array.prototype.forEach.call($('dhfan').children,function(b){b.className=b.getAttribute('data-v')===String(s.fan)?'sel':''});
+ var left=s.off>0?Math.max(0,Math.round((s.off-Date.now())/60000)):0;$('dhtl').textContent=left>0?'· лишилось '+left+' хв':'';
+ Array.prototype.forEach.call($('dhtm').children,function(b){b.className=(b.getAttribute('data-v')==='0'&&left===0)?'sel':''})}
+$('dhx').onclick=dhClose;
+$('dhp').onclick=function(){var on=!DHS.on;DHS.on=on;dhDraw();dhSend('1',on?'true':'false')};
+$('dhm').onclick=function(){var v=Math.max(30,(DHS.set||40)-5);DHS.set=v;dhDraw();dhSend('2',v)};
+$('dhpl').onclick=function(){var v=Math.min(80,(DHS.set||40)+5);DHS.set=v;dhDraw();dhSend('2',v)};
+$('dhmode').onclick=function(e){var v=e.target.getAttribute&&e.target.getAttribute('data-v');if(v){DHS.mode=v;dhDraw();dhSend('5','"'+v+'"')}};
+$('dhfan').onclick=function(e){var v=e.target.getAttribute&&e.target.getAttribute('data-v');if(v){DHS.fan=v;dhDraw();dhSend('4',v)}};
+$('dhtm').onclick=function(e){var v=e.target.getAttribute&&e.target.getAttribute('data-v');if(v!=null){DHS.off=v>0?Date.now()+v*60000:0;dhDraw();dhSend('timer',v)}};
+</script>
+</body></html>

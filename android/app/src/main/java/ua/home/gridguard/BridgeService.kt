@@ -176,7 +176,7 @@ class BridgeService : Service() {
     }
     private val enfAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** Осушувач: ручне ввімкнення під час відключення дозволене (id → початок відключення). */
-    private val manualHold = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val manualHold get() = Dehu.manualHold
     private val manualOk = setOf("bf4ffa26cf268e7fabyum7")
     private val cloudAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val cloudOn = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
@@ -544,7 +544,7 @@ class BridgeService : Service() {
         o.put("soc", Math.round(Shared.soc * 10) / 10.0); o.put("p", live.pLoad)
         o.put("left", Shared.leftMinutes(Shared.soc, Shared.loadAvg, capWh))
         o.put("ok", Shared.gridOk != false); o.put("o", Shared.outageStart); o.put("lp", live.loadPct)
-        o.put("socks", buildSocks()); o.put("cw", Shared.chargeW); Shared.chSess?.let { cs -> o.put("ch", JSONObject().put("a", cs.active).put("t0", cs.t0).put("t1", cs.t1).put("s0", cs.s0).put("s1", cs.s1).put("v0", cs.v0).put("v1", cs.v1).put("wh", cs.wh).put("uah", cs.uah)) }; o.put("wf", Shared.wifiInfo); o.put("ip", localIp()); o.put("tip", tsIp()); o.put("tar", price(System.currentTimeMillis())); o.put("dwh", Math.round(dayWh)); o.put("duah", Math.round(dayUah * 100) / 100.0)
+        o.put("socks", buildSocks()); o.put("dh", Dehu.state()); o.put("cw", Shared.chargeW); Shared.chSess?.let { cs -> o.put("ch", JSONObject().put("a", cs.active).put("t0", cs.t0).put("t1", cs.t1).put("s0", cs.s0).put("s1", cs.s1).put("v0", cs.v0).put("v1", cs.v1).put("wh", cs.wh).put("uah", cs.uah)) }; o.put("wf", Shared.wifiInfo); o.put("ip", localIp()); o.put("tip", tsIp()); o.put("tar", price(System.currentTimeMillis())); o.put("dwh", Math.round(dayWh)); o.put("duah", Math.round(dayUah * 100) / 100.0)
         o.put("ver", Updater.version(this)); o.put("us", Updater.stage); o.put("up", Updater.pct)
         return o
     }
@@ -721,12 +721,13 @@ class BridgeService : Service() {
             return "ok"
         }
         if (id == "upd") { thread { Updater.check(applicationContext, true) }; return "Сервер перевіряє оновлення" }
+        if (id.startsWith("dp|")) { val p = id.split("|", limit = 3); if (p.size == 3) { val r = Dehu.cmd(p[1], p[2]); if (p[1] == "1") sOn[Dehu.ID] = (p[2] == "true"); return r } }
         if (id == "seq") { Devices.planRestore(this, 0); return "ok" }
         val ids = if (id == "all") Devices.list(this).filter { it.cut }.map { it.id } else listOf(id)
         var bad = 0
         for (x in ids) {
             val name = Devices.list(this).firstOrNull { it.id == x }?.name ?: x
-            if (TuyaLocal.setSwitch(x, on)) { sOn[x] = on; sNext.remove(x); if (x in manualOk) { if (on) manualHold[x] = Shared.outageStart else manualHold.remove(x) }; Shared.log("З телефону: $name → " + (if (on) "увімкнено" else "вимкнено")) }
+            if (TuyaLocal.setSwitch(x, on)) { sOn[x] = on; sNext.remove(x); if (x == Dehu.ID) Dehu.mark(on); Shared.log("З телефону: $name → " + (if (on) "увімкнено" else "вимкнено")) }
             else { bad++; Shared.log("З телефону: $name не відповідає по Wi-Fi") }
         }
         return if (bad == 0) "ok" else "не відповідає по Wi-Fi: $bad"
@@ -974,6 +975,7 @@ class BridgeService : Service() {
 
     private fun runPlan(now: Long) {
         calibrateCap(now)
+        Dehu.tick(now)
         val p = getSharedPreferences("cfg", MODE_PRIVATE)
         val set = HashSet(p.getStringSet("rplan", emptySet()) ?: emptySet())
         if (set.isEmpty()) return
@@ -984,10 +986,6 @@ class BridgeService : Service() {
             val due = parts[1].toLongOrNull() ?: 0L
             if (due > now) continue
             if (grid == Grid.LOST) continue   // світла знову нема — не вмикаємо
-            if (Shared.soc in 1.0..29.9) {    // батарея майже сіла — важке не вмикаємо, чекаємо заряд
-                if (now - lastSocHold > 30 * 60_000L) { lastSocHold = now; Shared.log("Батарея ${Shared.soc.toInt()}% (<30%): важкі розетки поки не вмикаю") }
-                continue
-            }
             set.remove(e); changed = true
             val id = parts[0]; val n = parts[2].toIntOrNull() ?: 0
             val name = Devices.list(this).firstOrNull { it.id == id }?.name ?: id

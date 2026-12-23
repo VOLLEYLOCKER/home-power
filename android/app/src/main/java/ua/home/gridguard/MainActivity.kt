@@ -331,11 +331,17 @@ class MainActivity : Activity() {
     private var homeWeb: WebView? = null
     private var homeReady = false
     private var homeJson = ""
+    @Volatile private var remoteDh = "{}"
 
     inner class HomeBridge {
         @android.webkit.JavascriptInterface fun tab(i: Int) { h.post { select(i) } }
         @android.webkit.JavascriptInterface fun height(px: Int) { h.post { homeWeb?.let { w -> val lp = w.layoutParams; val hh = dp(px); if (lp != null && Math.abs(lp.height - hh) > 2) { lp.height = hh; w.layoutParams = lp } } } }
         @android.webkit.JavascriptInterface fun house(i: Int) { prefs.edit().putInt("house", i).apply() }
+        @android.webkit.JavascriptInterface fun dh(): String = if (viewMode) remoteDh else Dehu.state().toString()
+        @android.webkit.JavascriptInterface fun dhCmd(dp: String, raw: String) {
+            if (viewMode) { sendCmd("dp|$dp|$raw", true); return }
+            thread { val r = Dehu.cmd(dp, raw); h.post { if (r != "ok") Toast.makeText(this@MainActivity, r, Toast.LENGTH_LONG).show(); render(false) } }
+        }
         @android.webkit.JavascriptInterface fun toggle(id: String, on: Boolean) { h.post { if (viewMode) sendCmd(id, on) else hubToggle(id, on) } }
     }
 
@@ -700,6 +706,7 @@ class MainActivity : Activity() {
 
     private fun hubToggle(id: String, on: Boolean) {
         thread {
+            if (id == Dehu.ID) Dehu.mark(on)
             val t = tuya
             val err = try { if (t != null) t.setSwitch(id, on) else if (TuyaLocal.setSwitch(id, on)) null else "розетка не відповідає по Wi-Fi" } catch (e: Throwable) { "виняток " + e }
             if (err != null) { Shared.log("Розетка: $err"); h.post { Toast.makeText(this, "Помилка: $err", Toast.LENGTH_LONG).show() } }
@@ -1031,6 +1038,7 @@ class MainActivity : Activity() {
     }
 
     private fun parseRemote(last: JSONObject) {
+        remoteDh = last.optJSONObject("dh")?.toString() ?: "{}"
         try { ClientPoll.onData(applicationContext, last) } catch (_: Throwable) {}
         Shared.remote = Shared.Remote(last.getLong("t"), last.getDouble("g"), last.getDouble("b"), last.getDouble("soc"), last.getInt("p"),
             last.getInt("left"), last.getBoolean("ok"), last.optLong("o", 0), last.optInt("lp", 0))

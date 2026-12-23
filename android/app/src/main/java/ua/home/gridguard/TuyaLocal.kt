@@ -128,6 +128,13 @@ object TuyaLocal {
     }
 
 
+    /** Довільний параметр: raw — готове JSON-значення (число, true/false або "рядок"). */
+    fun setRaw(id: String, dp: String, raw: String): Boolean {
+        if (!hasKey(id)) return false
+        val c = loadCache(id) ?: return false
+        return try { withConn(id, c, 2500) { l -> l.setRaw(dp, raw) } } catch (_: Exception) { dropConn(id); false }
+    }
+
     /** Таймер у самій розетці (параметр 9, секунди): спрацює навіть без Wi-Fi. 0 — скасувати. */
     fun setCountdown(id: String, sec: Int): Boolean {
         if (!hasKey(id)) return false
