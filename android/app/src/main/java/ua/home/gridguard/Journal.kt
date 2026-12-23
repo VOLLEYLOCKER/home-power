@@ -54,10 +54,10 @@ object Journal {
         for (d in Devices.list(App.ctx)) {
             val ev = ls.filter { it.second.split('|').getOrNull(1) == d.id }.map { Pair(it.first, it.second.endsWith("|1")) }
             if (ev.isEmpty()) { out.add(d.name + ": даних немає"); continue }
-            var state = !ev.first().second; var t = start; var downSec = 0L; var drops = 0
+            val st0 = ev.first(); var state = st0.second; var t = st0.first; var downSec = 0L; var drops = 0
             for ((ts, s) in ev) { if (!state) downSec += ts - t; if (state && !s) drops++; state = s; t = ts }
             if (!state) downSec += now - t
-            val span = (now - maxOf(start, ev.first().first - 1)).coerceAtLeast(1)
+            val span = (now - ev.first().first).coerceAtLeast(60)
             val pct = ((1.0 - downSec.toDouble() / span) * 100).toInt().coerceIn(0, 100)
             val dm = downSec / 60
             out.add("${d.name}: на зв'язку $pct%, відпадала $drops раз, без зв'язку " + (if (dm >= 60) "${dm / 60} г ${dm % 60} хв" else "$dm хв"))
