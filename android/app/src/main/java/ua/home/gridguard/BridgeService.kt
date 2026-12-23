@@ -155,6 +155,7 @@ class BridgeService : Service() {
         }
     }
 
+    private val cdCleared = HashSet<String>()
     private val cdOn = HashSet<String>()           // розетки, де ми поставили таймер
     private val cloudWanted = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     @Volatile private var cloudBatchAt = 0L
@@ -880,7 +881,13 @@ class BridgeService : Service() {
         lastArm = now
         val o = Schedule.next(now) ?: return
         val devs = Devices.list(this).filter { it.cut }
+        val keep = Devices.list(this).filter { !it.cut }
         thread {
+            // Захищені розетки (холодильник, кухня, кондиціонер): знімаємо залишковий таймер, щоб вони самі не вимкнулись
+            for (d in keep) {
+                if (cdCleared.contains(d.id) || !TuyaLocal.hasKey(d.id)) continue
+                if (TuyaLocal.setCountdown(d.id, 0)) { cdCleared.add(d.id); Shared.log("${d.name}: залишковий таймер у розетці скасовано") }
+            }
             for (d in devs) {
                 if (!TuyaLocal.hasKey(d.id)) continue
                 val on = sOn[d.id]
