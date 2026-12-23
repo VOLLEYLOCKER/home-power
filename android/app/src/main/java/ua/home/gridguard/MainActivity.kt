@@ -326,6 +326,7 @@ class MainActivity : Activity() {
     inner class HomeBridge {
         @android.webkit.JavascriptInterface fun tab(i: Int) { h.post { select(i) } }
         @android.webkit.JavascriptInterface fun height(px: Int) { h.post { homeWeb?.let { w -> val lp = w.layoutParams; val hh = dp(px); if (lp != null && Math.abs(lp.height - hh) > 2) { lp.height = hh; w.layoutParams = lp } } } }
+        @android.webkit.JavascriptInterface fun house(i: Int) { prefs.edit().putInt("house", i).apply() }
         @android.webkit.JavascriptInterface fun toggle(id: String, on: Boolean) { h.post { if (viewMode) sendCmd(id, on) else hubToggle(id, on) } }
     }
 
@@ -357,6 +358,8 @@ class MainActivity : Activity() {
         o.put("gridV", v.grid.toInt()); o.put("chg", chg); o.put("soc", v.soc); o.put("cap", cap)
         o.put("battV", fx(v.batt)); o.put("home", homeW)
         o.put("outDur", if (!v.ok && v.outStart > 0) dur(now() - v.outStart) else "")
+        o.put("house", prefs.getInt("house", 4))
+        o.put("onDur", try { val le = db.events(0).lastOrNull(); if (v.ok && le != null && le[1] > 0) dur(now() - le[1]) else "" } catch (e: Throwable) { "" })
         o.put("homeNote", if (viewMode || Shared.live?.pLoad != 0) "поточне навантаження" else "оцінка за струмом мережі")
         invHist.add(homeW.toDouble() + chg); while (invHist.size > 60) invHist.removeAt(0)
         o.put("hist", org.json.JSONArray(homeHist)); o.put("ihist", org.json.JSONArray(invHist))
