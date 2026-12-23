@@ -858,7 +858,7 @@ class BridgeService : Service() {
             restoreAll(restoreWaitMin)
         }
 
-        if (!autoCut) return
+        if (!autoCut || !planB()) return
         val o = Schedule.next(now) ?: return
         if (now >= o[0] - 5 * 60_000L && now < o[1] && preCutFor != o[0]) {
             preCutFor = o[0]
@@ -873,6 +873,8 @@ class BridgeService : Service() {
     }
 
     /** Страховка без Wi-Fi: таймер у розетці. Увімкнена — сама вимкнеться за 5 хв до відключення; вимкнена нами — сама ввімкнеться після відключення (якщо застосунок живий, він щоразу відсуває таймер). */
+    private fun planB(): Boolean = getSharedPreferences("cfg", MODE_PRIVATE).getString("plan", "B") == "B"
+
     private fun armOffline(now: Long) {
         if (!autoCut || now - lastArm < 5 * 60_000L) return
         lastArm = now
@@ -883,7 +885,7 @@ class BridgeService : Service() {
                 if (!TuyaLocal.hasKey(d.id)) continue
                 val on = sOn[d.id]
                 var sec = 0L
-                if (on == true && grid == Grid.OK && o[0] - 5 * 60_000L > now) {
+                if (on == true && planB() && grid == Grid.OK && o[0] - 5 * 60_000L > now) {
                     sec = (o[0] - 5 * 60_000L - now) / 1000
                 } else if (on == false && cutByApp && d.restoreMin != null && synchronized(wasOn) { wasOn.contains(d.id) }) {
                     var at = (if (cutUntil > 0) cutUntil else o[1]) + (restoreWaitMin + d.restoreMin) * 60_000L
@@ -893,11 +895,11 @@ class BridgeService : Service() {
                 val armed = synchronized(cdOn) { cdOn.contains(d.id) }
                 if (sec in 60..86400) {
                     val ok = TuyaLocal.setCountdown(d.id, sec.toInt())
-                    if (ok) synchronized(cdOn) { cdOn.add(d.id) }
+                    if (ok) { synchronized(cdOn) { cdOn.add(d.id) }; Shared.timers[d.id] = Pair(now + sec * 1000, on == true) }
                     Shared.log("Таймер у розетці ${d.name}: ${sec / 60} хв → " + (if (ok) "ок, у розетці ${TuyaLocal.dps(d.id)?.get("9")}" else "не вдалось"))
                 } else if (armed) {
                     val ok = TuyaLocal.setCountdown(d.id, 0)
-                    if (ok) synchronized(cdOn) { cdOn.remove(d.id) }
+                    if (ok) { synchronized(cdOn) { cdOn.remove(d.id) }; Shared.timers.remove(d.id) }
                     Shared.log("Таймер у розетці ${d.name} скасовано: " + (if (ok) "ок" else "не вдалось"))
                 }
             }

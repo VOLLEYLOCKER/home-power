@@ -764,6 +764,32 @@ class MainActivity : Activity() {
         return e
     }
 
+
+    private var timersOpen = false
+    private fun timersCard(col: LinearLayout) {
+        val c = card()
+        c.addView(tv((if (timersOpen) "▾ " else "▸ ") + "Таймери по розетках", 16f, Color.WHITE, true).apply { setOnClickListener { timersOpen = !timersOpen; render(true) } })
+        if (!timersOpen) { col.addView(c); return }
+        val plan = prefs.getString("plan", "B")
+        c.addView(tv("План розеток:", 12f, SEC).apply { setPadding(0, dp(8), 0, dp(2)) })
+        c.addView(chipRow(
+            chip("А · завжди в мережі", plan == "A") { prefs.edit().putString("plan", "A").apply(); render(true) },
+            chip("Б · за графіком", plan == "B") { prefs.edit().putString("plan", "B").apply(); render(true) }))
+        c.addView(tv(if (plan == "A") "План А: розетки увімкнені завжди, вимикаються лише коли світло зникло, вмикаються по черзі після повернення."
+            else "План Б: за графіком ДТЕК розетки вимикаються за 5 хв до відключення й вмикаються по черзі після нього.", 12f, SEC).apply { setPadding(0, dp(4), 0, dp(6)) })
+        c.addView(tv("Таймери стоять у самих розетках — працюють, навіть якщо телефон пішов і Bluetooth відключився (до 24 год вперед):", 12f, SEC).apply { setPadding(0, 0, 0, dp(4)) })
+        val nx = Schedule.next(System.currentTimeMillis())
+        if (nx != null) c.addView(tv("Найближче відключення: ${hm(nx[0] / 1000)} – ${hm(nx[1] / 1000)}", 13f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(4)) })
+        val df = SimpleDateFormat("HH:mm", Locale.US)
+        if (viewMode) c.addView(tv("Стан таймерів видно на телефоні-сервері.", 12f, SEC))
+        else for (d in Devices.list(this).filter { it.cut }) {
+            val t = Shared.timers[d.id]
+            val txt = if (t != null && t.first > System.currentTimeMillis()) (if (t.second) "вимкнеться о " else "увімкнеться о ") + df.format(Date(t.first)) else "таймера нема"
+            c.addView(line(d.name, txt))
+        }
+        col.addView(c)
+    }
+
     private fun settings(col: LinearLayout) {
         val top = card()
         fun btn(t: String, f: () -> Unit) = top.addView(Button(this).apply { text = t; setOnClickListener { f() } })
@@ -790,6 +816,7 @@ class MainActivity : Activity() {
         }
         if (!viewMode) btn("Перевірити розетки (Tuya)") { checkTuya() }
         col.addView(top)
+        timersCard(col)
 
         // Журнал: маленьке вікно, гортається пальцем
         val lc = card("Журнал (гортайте)")

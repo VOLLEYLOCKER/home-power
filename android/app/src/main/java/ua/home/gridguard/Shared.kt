@@ -26,6 +26,8 @@ object Shared {
     @Volatile var dayUah: Double = 0.0
 
     @Volatile var status: String = "Не запущено"
+    /** Таймери, які стоять у самих розетках: id -> (коли спрацює, мс; true=вимкне / false=увімкне). */
+    val timers = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Boolean>>()
     @Volatile var live: Live? = null
     @Volatile var gridOk: Boolean? = null
     @Volatile var outageStart: Long = 0
