@@ -757,40 +757,84 @@
 .chg-grid b{font-size:12.5px}
 .more{margin-left:auto;font-size:10px;color:var(--text-muted);font-weight:500}
 .meta-line.bad{color:var(--red)}
+
+.brand-title{font-size:30px!important;letter-spacing:.02em}
+.status-pill{font-size:17px!important;padding:9px 16px!important;border-width:2px!important;font-weight:800!important}
+.meta-line{font-size:15px!important;color:#b7c8d6!important;font-weight:600}
+.header{align-items:flex-start}
+.socket-card{padding:12px 12px!important;align-items:center}
+.socket-name{font-size:14px!important;font-weight:700!important;color:#f1f5f9!important}
+.socket-nums{font-size:14px;font-weight:700;color:#f1f5f9;margin-top:4px;white-space:nowrap}
+.socket-nums.off{color:#7d92a4}
+.socket-nums i{font-style:normal;color:#8fa3b5;font-weight:600;font-size:12px}
+.socket-st{margin-top:5px;font-size:12px;font-weight:700;display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid transparent}
+.socket-st.on{color:#2ce59b;background:rgba(44,229,155,.1);border-color:rgba(44,229,155,.35)}
+.socket-st.offs{color:#9fb2c2;background:rgba(143,163,181,.1);border-color:rgba(143,163,181,.3)}
+.socket-st.lock{color:#f87171;background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.35)}
+.socket-st.unk{color:#fbbf24;background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.35)}
+.socket-card .switch{flex:none}
+.sc-card{padding:6px 6px 4px!important}
+@keyframes dash{to{stroke-dashoffset:-16}}
+.fl{fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:6 6;animation:dash .8s linear infinite}
+.flr{animation-direction:reverse}
+.header{flex-direction:column!important;align-items:stretch!important;gap:8px!important}
+.header>div:first-child{display:flex;justify-content:space-between;align-items:baseline}
+.header-right{align-items:stretch!important;flex-direction:column-reverse!important;gap:6px!important}
+.status-pill{font-size:16px!important;justify-content:center;white-space:normal!important;text-align:center}
+.meta-line{position:absolute;right:14px;top:16px}
+.header{position:relative}
+.sockets-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.socket-card{display:block!important;position:relative;min-width:0}
+.socket-card .switch{position:absolute;top:12px;right:10px}
+.socket-name{padding-right:52px;white-space:normal!important}
+.socket-nums{font-size:13.5px}
+.socket-st{white-space:nowrap}
 </style></head><body>
 <div id="clip" style="width:100%;overflow:hidden;position:relative"><div class="widget-shell" id="shell"><div class="content">
  <div id="lvl" style="display:none;border-radius:12px;padding:10px 12px;font-size:12px;font-weight:700"></div><div id="warn" style="display:none;color:#ef4444;font-size:11px;padding:0 4px"></div>
- <header class="header"><div><h1 class="brand-title">БУДИНОК</h1><div class="brand-sub" id="sub"></div></div>
+ <header class="header"><div><h1 class="brand-title">Must 3.2 кВт</h1></div>
   <div class="header-right"><div id="pill" class="status-pill"></div><div class="meta-line" id="meta"></div></div></header>
 
- <section class="card hero-card" id="hero">
-  <div class="hero-grid">
-   <div class="soc-ring-wrap"><svg class="soc-svg" viewBox="0 0 160 160"><defs><linearGradient id="socGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#2ce59b"/><stop offset="100%" stop-color="#2dd4bf"/></linearGradient></defs>
-     <circle class="soc-track" cx="80" cy="80" r="68"></circle><circle id="arc" class="soc-progress" cx="80" cy="80" r="68"></circle></svg>
-    <div class="soc-center"><div id="soc" class="soc-value"></div><div id="s1" class="soc-power"></div><div id="s2" class="soc-volt"></div><div id="s3" class="soc-eta"></div></div></div>
-   <div class="flow-diagram"><svg class="flow-svg" viewBox="0 0 255 155" id="flow">
-     <path class="flow-line-bg" d="M 48 44 L 106 44"/><path class="flow-line-bg" d="M 148 44 L 204 44"/><path class="flow-line-bg" d="M 127 64 L 127 98 Q 127 110 139 110 L 185 110"/>
-     <path id="l1" class="flow-line-active" d="M 48 44 L 106 44"/><path id="l2" class="flow-line-active" d="M 148 44 L 204 44"/><path id="l3" class="flow-line-active" d="M 127 64 L 127 98 Q 127 110 139 110 L 185 110"/>
-     <g transform="translate(26,44)"><circle r="17" fill="#0d1a24" stroke="#223b4d" stroke-width="1.4"/><text text-anchor="middle" dominant-baseline="central" font-size="14">🗼</text>
-      <text y="29" text-anchor="middle" fill="#b7c8d6" font-size="8.2" font-weight="700">МЕРЕЖА</text><text id="fGrid" y="40" text-anchor="middle" fill="#f1f5f9" font-size="9.5" font-weight="800"></text></g>
-     <g transform="translate(127,44)"><rect id="invBox" x="-18" y="-17" width="36" height="34" rx="8" fill="#0d1a24" stroke="#2ce59b" stroke-width="1.3"/><text text-anchor="middle" dominant-baseline="central" font-size="13" fill="#2ce59b">⚡</text>
-      <text y="-24" text-anchor="middle" fill="#b7c8d6" font-size="8.2" font-weight="700">ІНВЕРТОР</text><text id="fInv" y="29" text-anchor="middle" fill="#f1f5f9" font-size="9.5" font-weight="800"></text></g>
-     <g transform="translate(226,44)"><rect x="-17" y="-15" width="34" height="30" rx="6" fill="#0d1a24" stroke="#2ce59b" stroke-width="1.4" id="batBox"/><rect x="-10" y="-8" width="20" height="16" rx="2" fill="rgba(44,229,155,0.2)" stroke="#2ce59b" stroke-width="1" id="batOut"/><rect id="batFill" x="-8" y="-6" width="12.5" height="12" rx="1" fill="#2ce59b"/>
-      <text y="29" text-anchor="middle" fill="#b7c8d6" font-size="8.2" font-weight="700">БАТАРЕЯ</text><text id="fBat" y="40" text-anchor="middle" fill="#f1f5f9" font-size="9.5" font-weight="800"></text><text id="fBatV" y="50" text-anchor="middle" fill="#627688" font-size="7"></text></g>
-     <g transform="translate(218,110)"><circle r="17" fill="#0d1a24" stroke="#2dd4bf" stroke-width="1.4"/><text text-anchor="middle" dominant-baseline="central" font-size="14">🏠</text>
-      <text y="27" text-anchor="middle" fill="#b7c8d6" font-size="8.2" font-weight="700">БУДИНОК</text><text id="fHome" y="37" text-anchor="middle" fill="#f1f5f9" font-size="9.5" font-weight="800"></text></g>
-   </svg></div></div>
-  <div class="hero-footer"><span id="dot" class="dot-live"></span><span id="src"></span></div>
- </section>
-
- <section class="metrics-grid">
-  <div class="metric-card" style="grid-column:1/-1"><div><div class="metric-head"><span>🏠</span> СПОЖИВАННЯ БУДИНКУ</div><div id="home" class="metric-value"></div></div>
-   <div class="sparkline-wrap"><svg id="spark" viewBox="0 0 360 52" width="100%" height="52" preserveAspectRatio="none"></svg></div><div class="pill-mini" id="homeN"></div></div>
-  <div class="metric-card"><div><div class="metric-head"><span>⌛</span> АВТОНОМНІСТЬ</div><div id="aut" class="metric-value"></div></div>
-   <div><div id="autN" class="metric-note"></div><div id="autL" class="metric-note dim"></div></div></div>
-  <div class="metric-card"><div><div class="metric-head"><span>₴</span> ВИТРАТИ ТА ТАРИФ</div><div id="cost" class="metric-value"></div></div>
-   <div><div id="costN" class="metric-note"></div><div id="tar" class="metric-note dim"></div></div></div>
- </section>
+<section class="card sc-card" id="hero">
+<svg id="sch" viewBox="0 0 388 452" width="100%" style="display:block">
+<defs>
+<linearGradient id="gBat" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#1fbf83"/><stop offset="100%" stop-color="#2ce59b"/></linearGradient>
+<linearGradient id="gI" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f59e0b" stop-opacity=".4"/><stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/></linearGradient>
+<linearGradient id="gH" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2dd4bf" stop-opacity=".4"/><stop offset="100%" stop-color="#2dd4bf" stop-opacity="0"/></linearGradient>
+</defs>
+<!-- лінії -->
+<path d="M56 54 L56 76" class="fl" id="lg" stroke="#2ce59b"/>
+<path d="M99 232 L99 262" class="fl" id="lb" stroke="#2ce59b"/>
+<path d="M289 232 L289 262" class="fl" id="lh" stroke="#2dd4bf"/>
+<!-- мережа -->
+<rect x="10" y="6" width="150" height="48" rx="14" fill="#0d1a24" stroke="#223b4d" stroke-width="1.5" id="gBox"/>
+<text x="24" y="36" font-size="22">🗼</text>
+<text x="56" y="25" font-size="12" font-weight="700" fill="#b7c8d6">МЕРЕЖА</text>
+<text id="tGrid" x="56" y="46" font-size="17" font-weight="800" fill="#f1f5f9"></text>
+<!-- інвертор -->
+<rect x="10" y="76" width="368" height="156" rx="18" fill="#0d1a24" stroke="#f59e0b" stroke-width="2" id="iBox"/>
+<text x="26" y="100" font-size="13" font-weight="700" fill="#b7c8d6">⚡ ІНВЕРТОР</text>
+<text id="tInv" x="26" y="146" font-size="44" font-weight="800" fill="#f1f5f9"></text>
+<text x="364" y="100" font-size="13" font-weight="700" fill="#b7c8d6" text-anchor="end">⌛ ДО РОЗРЯДУ</text>
+<text id="tAut" x="364" y="130" font-size="25" font-weight="800" fill="#f59e0b" text-anchor="end"></text>
+<text id="tAutN" x="364" y="150" font-size="12" font-weight="600" fill="#8fa3b5" text-anchor="end"></text>
+<g id="gInv"></g>
+<!-- батарея -->
+<rect x="10" y="262" width="178" height="184" rx="18" fill="#0d1a24" stroke="#223b4d" stroke-width="1.5"/>
+<text x="26" y="286" font-size="13" font-weight="700" fill="#b7c8d6">🔋 БАТАРЕЯ</text>
+<rect x="22" y="300" width="144" height="84" rx="14" fill="#0a131a" stroke="#2ce59b" stroke-width="3.5" id="bOut"/>
+<rect x="166" y="326" width="9" height="32" rx="3" fill="#2ce59b" id="bNub"/>
+<rect id="bFill" x="28" y="306" width="132" height="72" rx="9" fill="url(#gBat)"/>
+<text id="tSoc" x="94" y="354" font-size="38" font-weight="900" fill="#fff" text-anchor="middle" stroke="#06241a" stroke-width="5" paint-order="stroke" stroke-linejoin="round"></text>
+<text id="tBp" x="99" y="410" font-size="21" font-weight="800" fill="#f1f5f9" text-anchor="middle"></text>
+<text id="tBv" x="99" y="432" font-size="13" font-weight="700" fill="#b7c8d6" text-anchor="middle"></text>
+<!-- будинок -->
+<rect x="200" y="262" width="178" height="184" rx="18" fill="#0d1a24" stroke="#2dd4bf" stroke-width="2"/>
+<text x="216" y="286" font-size="13" font-weight="700" fill="#b7c8d6">🏠 БУДИНОК</text>
+<text id="tHome" x="216" y="332" font-size="40" font-weight="800" fill="#f1f5f9"></text>
+<text id="tCost" x="216" y="354" font-size="14" font-weight="700" fill="#2dd4bf"></text>
+<g id="gHome"></g>
+</svg></section>
 
  <section class="card" id="chc" style="display:none"><div class="chg-title" id="cht"></div><div class="chg-val" id="chv"></div><div class="chg-grid" id="chg"></div></section>
 
@@ -809,13 +853,15 @@ var HIST=[];
 function fit(){var sc=window.innerWidth/400,sh=$('shell');sh.style.transform='scale('+sc+')';var h=Math.ceil(sh.offsetHeight*sc)+2;document.body.style.height=h+'px';return h}
 window.addEventListener('resize',function(){Android.height(fit())});
 function sm(a,w){w=w||4;return a.map(function(v,i){var n=0,t=0;for(var j=Math.max(0,i-w);j<=Math.min(a.length-1,i+w);j++){t+=a[j];n++}return t/n})}
-function drawSpark(){
-  var a=HIST.length>1?HIST:[0,0];a=sm(sm(a,4),3);
-  var W=360,H=52,mx=Math.max.apply(null,a.concat([300]))*1.15,P=a.map(function(v,i){return [i*W/(a.length-1),H-3-v/mx*(H-8)]});
+var IHIST=[];
+function graph(id,arr,x0,y0,W,H,c,gid){
+  var a=arr&&arr.length>1?arr:[0,0];a=sm(sm(a,3),2);
+  var mx=Math.max.apply(null,a.concat([100]))*1.15,P=a.map(function(v,i){return [x0+i*W/(a.length-1),y0+H-3-v/mx*(H-8)]});
   var d='M'+P[0][0].toFixed(1)+' '+P[0][1].toFixed(1);
   for(var i=0;i<P.length-1;i++){var p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(P.length-1,i+2)];
     d+=' C'+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+' '+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)+' '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+' '+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1)}
-  setHtml($('spark'),'<defs><linearGradient id="sf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2ce59b" stop-opacity="0.35"/><stop offset="100%" stop-color="#2ce59b" stop-opacity="0"/></linearGradient></defs><path d="'+d+' L'+W+' '+H+' L0 '+H+' Z" fill="url(#sf)"/><path d="'+d+'" fill="none" stroke="#2ce59b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>');
+  var h='<path d="'+d+' L'+(x0+W)+' '+(y0+H)+' L'+x0+' '+(y0+H)+' Z" fill="url(#'+gid+')"/><path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+  var e=$(id);if(e.__h!==h){e.__h=h;e.innerHTML=h}
 }
 function sm_old(a){return a.map(function(v,i){var n=0,t=0;for(var j=Math.max(0,i-2);j<=Math.min(a.length-1,i+2);j++){t+=a[j];n++}return t/n})}
 function dur(m){m=Math.max(0,Math.round(m));if(m>=2880)return Math.round(m/60)+' год';return m>=60?Math.floor(m/60)+' год '+('0'+(m%60)).slice(-2)+' хв':m+' хв'}
@@ -826,46 +872,35 @@ function setData(d){
   var w=$('warn');w.style.display=d.warn?'':'none';setTxt(w,d.warn||'');
   var lv=$('lvl');if(d.lvl>0){lv.style.display='';setTxt(lv,d.lvlText);lv.style.background=d.lvl==3?'#ef4444':d.lvl==2?'#e67e22':'#f0a020';lv.style.color=d.lvl==1?'#000':'#fff'}else lv.style.display='none';
   var ok=d.ok,soc=Math.max(0,Math.min(100,d.soc)),ch=ok&&d.chg>50;
-  $('sub').textContent='пристрій Must 3.2 кВт';
   var p=$('pill');p.className='status-pill'+(ok?'':' battery-mode');
   p.textContent=ok?('✓ МЕРЕЖА'+(ch?' · ЗАРЯДКА':'')+' · '+d.gridV+'V'):'БЕЗ СВІТЛА · НА БАТАРЕЇ'+(d.outDur?' · '+d.outDur:'');
   $('meta').textContent='Оновлено '+d.upd;$('meta').className='meta-line'+(d.stale?' bad':'');
-  // кільце
-  $('arc').style.strokeDasharray='427.25';$('arc').style.strokeDashoffset=427.25*(1-soc/100);
-  $('arc').style.stroke=soc<20?'#ef4444':'url(#socGrad)';
-  $('soc').textContent=Math.round(soc)+'%';
-  var s1=$('s1');
-  if(ch){s1.textContent='+'+f(d.chg/1000,1)+' кВт · Заряджається';s1.className='soc-power'}
-  else if(!ok){s1.textContent='−'+f(d.home/1000,2)+' кВт · Розряджається';s1.className='soc-power discharging'}
-  else{s1.textContent='Резерв (не заряджається)';s1.className='soc-power'}
-  $('s2').textContent=d.battV+' В (20,6–24,2 В)';
-  $('s3').textContent=ch?(soc>=99.5?'повна':'◷ '+dur((100-soc)/100*d.cap/d.chg*60)+' до 100%'):(ok?(soc>=99.5?'повна':''):'◷ '+dur(d.autMin)+' до розряду');
   // схема
-  $('fGrid').textContent=ok?d.gridV+'V':'немає';
-  $('fInv').textContent=kw(ok?d.home+Math.max(0,d.chg):d.home)+' кВт';
-  $('fBat').textContent=Math.round(soc)+'%';$('fBatV').textContent='';
-  $('fHome').textContent=kw(d.home)+' кВт';
-  $('batFill').setAttribute('width',Math.max(0,soc/100*20-0.0).toFixed(1)*0.625*1.6/1.0);
-  $('batFill').setAttribute('width',(soc/100*16).toFixed(1));
+  var iw=ok?d.home+Math.max(0,d.chg):d.home;
+  setTxt($('tGrid'),ok?d.gridV+' В':'немає');
+  setTxt($('tInv'),Math.round(iw)+' Вт');
+  setTxt($('tAut'),ch?(soc>=99.5?'повна':dur((100-soc)/100*d.cap/d.chg*60)+' до 100%'):(ok?'мережа є':dur(d.autMin)));
+  setTxt($('tAutN'),ch?'зарядка':(ok?'резерв повний':'при '+Math.round(d.load)+' Вт'));
   var col=soc<20?'#ef4444':(ok?'#2ce59b':'#f59e0b');
-  $('batFill').setAttribute('fill',col);
-  $('invBox').setAttribute('stroke',ok?'#2ce59b':'#f59e0b');
-  line('l1',ok?'on':null);
-  line('l2',ch?'on':(!ok?'amberrev':null));
-  line('l3',ok?'on':'amber');
-  $('dot').className='dot-live'+(ok?'':' amber');
-  $('src').textContent=ok?('ЖИВЛЕННЯ: ВІД МЕРЕЖІ'+(ch?' (Зарядка + Транзит)':' (Транзит)')):'ЖИВЛЕННЯ: ВІД БАТАРЕЇ';
-  // плитки
-  $('home').textContent=kw(d.home)+' кВт';
+  $('bFill').setAttribute('width',Math.max(0,soc/100*132).toFixed(1));
+  $('bFill').setAttribute('fill',soc<20?'#ef4444':'url(#gBat)');
+  $('bOut').setAttribute('stroke',col);$('bNub').setAttribute('fill',col);
+  setTxt($('tSoc'),Math.round(soc)+'%');
+  setTxt($('tBp'),ch?('+'+Math.round(d.chg)+' Вт'):(!ok?('−'+Math.round(d.home)+' Вт'):'резерв'));
+  $('tBp').setAttribute('fill',ch?'#2ce59b':(!ok?'#f59e0b':'#f1f5f9'));
+  setTxt($('tBv'),(ch?'заряджається':(!ok?'розряджається':'не заряджається'))+' · '+d.battV+' В');
+  setTxt($('tHome'),Math.round(d.home)+' Вт');
+  setTxt($('tCost'),f(d.perH,2)+' ₴/год');
+  $('iBox').setAttribute('stroke',ok?'#2ce59b':'#f59e0b');
+  $('gBox').setAttribute('stroke',ok?'#2ce59b':'#223b4d');
+  function ln(id,on,rev,c){var e=$(id);e.style.display=on?'':'none';e.setAttribute('class','fl'+(rev?' flr':''));e.setAttribute('stroke',c)}
+  ln('lg',ok,false,'#2ce59b');
+  ln('lb',ch||!ok,!ch&&!ok,ch?'#2ce59b':'#f59e0b');
+  ln('lh',true,false,ok?'#2ce59b':'#f59e0b');
   HIST=d.hist&&d.hist.length?d.hist.slice():HIST;while(HIST.length>60)HIST.shift();
-  drawSpark();
-  $('homeN').textContent=d.homeNote;
-  $('aut').textContent=dur(d.autMin);
-  $('autN').textContent='При поточному навантаженні '+kw(d.load)+' кВт';
-  $('autL').textContent=d.liteW>=60?'Без важких розеток: '+dur(d.autLite)+' при '+d.liteW+' Вт':'';$('autL').style.display=d.liteW>=60?'':'none';
-  $('cost').textContent=f(d.perH,2)+' ₴/год';
-  $('costN').textContent='Сьогодні: '+f(d.dayUah,2)+' ₴ · '+f(d.dayWh/1000,1)+' кВт·год';
-  $('tar').textContent='Тариф: '+f(d.tar,2)+' ₴/кВт·год';
+  IHIST=d.ihist&&d.ihist.length?d.ihist.slice():HIST;
+  graph('gInv',IHIST,26,158,338,66,'#f59e0b','gI');
+  graph('gHome',HIST,214,366,150,70,'#2dd4bf','gH');
   // зарядка
   var cs=d.cs;if(cs){$('chc').style.display='';$('cht').textContent=(cs.active?'ЗАРЯДКА ЗАРАЗ':'ОСТАННЯ ЗАРЯДКА')+' · '+cs.time;
     $('chv').textContent=(cs.ds>=0?'+':'')+Math.round(cs.ds)+'%  ('+Math.round(cs.s0)+'% → '+Math.round(cs.s1)+'%)';
@@ -883,15 +918,19 @@ function setData(d){
     (d.socks||[]).forEach(function(s,i){
       var unk=s.on===null,lock=!unk&&!s.on&&s.cut&&!ok;
       var c=box.querySelector('[data-id="'+s.id+'"]');
-      if(!c){c=document.createElement('div');c.setAttribute('data-id',s.id);c.innerHTML='<div class="socket-info"><div class="socket-name"></div><div class="socket-watt-row"><span class="socket-watt"></span><span class="bd"></span></div></div><div class="switch"></div>';box.appendChild(c)}
+      if(!c){c=document.createElement('div');c.setAttribute('data-id',s.id);c.innerHTML='<div class="socket-info"><div class="socket-name"></div><div class="socket-nums"></div><div class="socket-st"></div></div><div class="switch"></div>';box.appendChild(c)}
       c.className='socket-card'+(lock?' locked':'');c.style.opacity='';
       c.setAttribute('data-on',s.on?1:0);c.setAttribute('data-lock',lock?1:0);
       setTxt(c.querySelector('.socket-name'),s.name);
-      var w=c.querySelector('.socket-watt');setTxt(w,unk?'— Вт':Math.round(s.on?s.w:0)+' Вт');w.className='socket-watt'+(s.on?'':' off');
-      var bd=c.querySelector('.bd');
-      if(lock){bd.className='bd lock-badge';bd.style.cssText='';setTxt(bd,'🚫 вимкнено на АКБ')}
-      else if(unk){bd.className='bd lock-badge';bd.style.cssText='color:#fbbf24;background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.35)';setTxt(bd,'стан невідомий')}
-      else{bd.className='bd';bd.style.cssText='';setTxt(bd,'')}
+      var nm=c.querySelector('.socket-nums'),hasV=s.v!=null&&s.v>0,hasA=s.a!=null;
+      var wv=unk?'—':Math.round(s.on?s.w:0),vv=hasV?Math.round(s.v):'—',av=(s.on&&hasA)?f(s.a,2):(unk?'—':'0,00');
+      var h2=wv+' <i>Вт</i> · '+vv+' <i>В</i> · '+av+' <i>А</i>';
+      if(nm.__h!==h2){nm.__h=h2;nm.innerHTML=h2}nm.className='socket-nums'+(s.on?'':' off');
+      var bd=c.querySelector('.socket-st');
+      if(lock){bd.className='socket-st lock';setTxt(bd,'🚫 вимкнено на АКБ')}
+      else if(unk){bd.className='socket-st unk';setTxt(bd,'стан невідомий')}
+      else if(s.on){bd.className='socket-st on';setTxt(bd,'увімкнено')}
+      else{bd.className='socket-st offs';setTxt(bd,'вимкнено')}
       c.querySelector('.switch').className='switch'+(s.on?' on':'');
     });
   }

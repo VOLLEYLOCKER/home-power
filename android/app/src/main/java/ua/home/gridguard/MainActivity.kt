@@ -318,6 +318,7 @@ class MainActivity : Activity() {
     // ================= ГОЛОВНА =================
     // Екран зроблено як веб-сторінка (assets/home.html), щоб він збігався з макетом; дані підставляє програма.
     private val homeHist = ArrayList<Double>()
+    private val invHist = ArrayList<Double>()
     private var homeWeb: WebView? = null
     private var homeReady = false
     private var homeJson = ""
@@ -357,7 +358,8 @@ class MainActivity : Activity() {
         o.put("battV", fx(v.batt)); o.put("home", homeW)
         o.put("outDur", if (!v.ok && v.outStart > 0) dur(now() - v.outStart) else "")
         o.put("homeNote", if (viewMode || Shared.live?.pLoad != 0) "поточне навантаження" else "оцінка за струмом мережі")
-        o.put("hist", org.json.JSONArray(homeHist))
+        invHist.add(homeW.toDouble() + chg); while (invHist.size > 60) invHist.removeAt(0)
+        o.put("hist", org.json.JSONArray(homeHist)); o.put("ihist", org.json.JSONArray(invHist))
         o.put("load", loadNow.toInt()); o.put("autMin", Shared.leftMinutes(v.soc, loadNow, cap)); o.put("autLite", Shared.leftMinutes(v.soc, loadLite, cap)); o.put("liteW", if (alwaysW >= 60) loadLite.toInt() else 0)
         o.put("perH", (homeW + chg) / 1000.0 * tar); o.put("dayUah", Shared.dayUah); o.put("dayWh", Shared.dayWh); o.put("tar", tar)
         val cs = Shared.chSess
@@ -374,7 +376,7 @@ class MainActivity : Activity() {
             o.put("next", JSONObject().put("t", hm(nx[0] / 1000) + " – " + hm(nx[1] / 1000)).put("u", if (nx[0] <= n) "зараз за графіком" else "через " + dur((nx[0] - n) / 1000)))
         }
         val sa = org.json.JSONArray()
-        for (d in Shared.socks) sa.put(JSONObject().put("id", d.id).put("name", d.name).put("cut", d.cut).put("on", if (d.on == null) JSONObject.NULL else d.on).put("w", d.w ?: 0.0))
+        for (d in Shared.socks) sa.put(JSONObject().put("id", d.id).put("name", d.name).put("cut", d.cut).put("on", if (d.on == null) JSONObject.NULL else d.on).put("w", d.w ?: 0.0).put("v", d.v ?: JSONObject.NULL).put("a", d.a ?: JSONObject.NULL))
         o.put("socks", sa)
         val warn = if (viewMode) (if (lanOk()) (if (age > 30) "Сервер не відповідає: ${dur(age)} тому" else null) else if (age > 1500) "Дані застарілі: ${dur(age)} тому" else "Через інтернет: оновлюється раз на 10 хв")
         else (if (age > 10) "Немає зв'язку з модулем (${dur(age)})" else null)
