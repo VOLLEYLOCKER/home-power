@@ -23,6 +23,7 @@
 <div class="card"><div class="ct">Споживання, Вт</div><div class="tip" id="tip">&nbsp;</div><div class="bars" id="bars"></div>
 <div class="chips" id="cr"></div><div class="sub" id="cs"></div></div>
 <div class="ct" style="margin:14px 2px 8px">ОСТАННІ 10 ВІДКЛЮЧЕНЬ</div><div id="list"></div>
+<div class="card" id="cost"></div>
 <div class="card" id="grid"></div>
 <div class="card"><div class="fold" onclick="document.getElementById('days').style.display=document.getElementById('days').style.display=='none'?'block':'none'"><div class="ct" style="margin:0">За днями</div><span class="ar" style="color:var(--mu)">▾</span></div><div id="days" style="display:none;margin-top:8px"></div></div>
 <script>
@@ -63,6 +64,8 @@ function load(){
   Array.prototype.forEach.call(document.querySelectorAll('.row'),function(r){r.querySelector('.rh').onclick=function(){r.classList.toggle('open');OPEN[r.getAttribute('data-k')]=r.classList.contains('open')}});
   $('grid').innerHTML='<div class="ct">Коли світло є</div><div class="tiles">'+tile('Спожито з мережі',kw(D.grid))+tile('Від батареї',kw(D.batt),dur(D.battMin*60))+'</div>';
   $('days').innerHTML=D.days.length?D.days.map(function(d){return '<div class="line"><span>'+dm(d.t)+'</span><b>'+dur(d.min*60)+' · '+kw(d.wh)+'</b></div>'}).join(''):'<div class="sub">Даних ще немає</div>';
+  var C=JSON.parse(Android.cost());var nm=['Сьогодні','7 днів','30 днів'];
+  $('cost').innerHTML='<div class="ct">Витрати (весь дім, за тарифом)</div>'+C.map(function(c,i){return '<div class="line"><span>'+nm[i]+'</span><b>'+kw(c.wh)+' · '+f(c.uah,0)+' ₴</b></div>'}).join('');
   bars()}
 function bars(){
   var to=Android.clock(),fr=to-CR[CI][1];var a=JSON.parse(Android.bars(fr,to));

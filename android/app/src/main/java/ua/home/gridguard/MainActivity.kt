@@ -185,6 +185,7 @@ class MainActivity : Activity() {
             stopService(Intent(this, BridgeService::class.java))
         }
         viewMode = prefs.getString("mode", "hub") == "view"
+        try { ClientPoll.schedule(applicationContext, viewMode) } catch (_: Throwable) {}
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
         body = FrameLayout(this)
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -446,6 +447,17 @@ class MainActivity : Activity() {
             val days = org.json.JSONArray()
             for (d in db.byDay(from, off)) days.put(JSONObject().put("t", d.dayIdx * 86400 - off).put("min", d.battMin).put("wh", d.wh))
             return JSONObject().put("ev", arr).put("grid", st.totalWh - st.battWh).put("batt", st.battWh).put("battMin", st.battMin).put("days", days).toString()
+        }
+        /** Витрати: сьогодні / 7 днів / 30 днів (споживання дому за тарифом). */
+        @android.webkit.JavascriptInterface fun cost(): String {
+            val tar = tariffNow(); val n = now()
+            val cal = java.util.Calendar.getInstance(); cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0)
+            val a = org.json.JSONArray()
+            for (f in longArrayOf(cal.timeInMillis / 1000, n - 7 * 86400, n - 30 * 86400)) {
+                val wh = try { db.range(f, n).wh } catch (e: Throwable) { 0.0 }
+                a.put(JSONObject().put("wh", wh).put("uah", wh / 1000.0 * tar))
+            }
+            return a.toString()
         }
         /** Стовпчики споживання: [ts, Вт, є мережа]. */
         @android.webkit.JavascriptInterface fun bars(from: Long, to: Long): String {
@@ -1019,6 +1031,7 @@ class MainActivity : Activity() {
     }
 
     private fun parseRemote(last: JSONObject) {
+        try { ClientPoll.onData(applicationContext, last) } catch (_: Throwable) {}
         Shared.remote = Shared.Remote(last.getLong("t"), last.getDouble("g"), last.getDouble("b"), last.getDouble("soc"), last.getInt("p"),
             last.getInt("left"), last.getBoolean("ok"), last.optLong("o", 0), last.optInt("lp", 0))
         val ip = last.optString("ip", "")

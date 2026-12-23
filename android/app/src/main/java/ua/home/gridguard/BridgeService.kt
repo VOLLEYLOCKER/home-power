@@ -942,7 +942,34 @@ class BridgeService : Service() {
     }
 
     /** Виконує те, що вже настав час увімкнути. Працює і після перезапуску застосунку. */
+    private var lastSocHold = 0L
+    private var capAt = 0L
+
+    /** Точна корисна ємність батареї за реальними розрядами (Вт·год на 100% заряду). */
+    private fun calibrateCap(now: Long) {
+        if (now - capAt < 6 * 3600_000L) return
+        capAt = now
+        try {
+            val db = Db.get(this); val vals = ArrayList<Double>()
+            for (e in db.events(now / 1000 - 30 * 86400L).filter { it[1] > 0 }.takeLast(12)) {
+                if (e[1] - e[0] < 20 * 60) continue
+                val r = db.range(e[0], e[1]); val d = r.socA - r.socB
+                if (r.socA > 0 && d >= 15 && r.wh > 100) vals.add(r.wh / (d / 100.0))
+            }
+            if (vals.size < 3) return
+            vals.sort(); val med = vals[vals.size / 2]
+            if (med !in 2000.0..12000.0) return
+            val cur = Shared.capOf(getSharedPreferences("cfg", MODE_PRIVATE).getString("cap", "5300"))
+            if (Math.abs(med - cur) / cur > 0.03) {
+                getSharedPreferences("cfg", MODE_PRIVATE).edit().putString("cap", (Math.round(med / 10) * 10).toString()).apply()
+                capWh = Math.round(med / 10) * 10.0
+                Shared.log("Ємність уточнено за ${vals.size} розрядами: ${capWh.toInt()} Вт·год (було ${cur.toInt()})")
+            }
+        } catch (_: Throwable) {}
+    }
+
     private fun runPlan(now: Long) {
+        calibrateCap(now)
         val p = getSharedPreferences("cfg", MODE_PRIVATE)
         val set = HashSet(p.getStringSet("rplan", emptySet()) ?: emptySet())
         if (set.isEmpty()) return
@@ -953,6 +980,10 @@ class BridgeService : Service() {
             val due = parts[1].toLongOrNull() ?: 0L
             if (due > now) continue
             if (grid == Grid.LOST) continue   // світла знову нема — не вмикаємо
+            if (Shared.soc in 1.0..29.9) {    // батарея майже сіла — важке не вмикаємо, чекаємо заряд
+                if (now - lastSocHold > 30 * 60_000L) { lastSocHold = now; Shared.log("Батарея ${Shared.soc.toInt()}% (<30%): важкі розетки поки не вмикаю") }
+                continue
+            }
             set.remove(e); changed = true
             val id = parts[0]; val n = parts[2].toIntOrNull() ?: 0
             val name = Devices.list(this).firstOrNull { it.id == id }?.name ?: id
