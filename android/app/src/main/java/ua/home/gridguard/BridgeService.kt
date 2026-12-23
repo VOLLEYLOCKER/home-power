@@ -175,6 +175,9 @@ class BridgeService : Service() {
         }
     }
     private val enfAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Осушувач: ручне ввімкнення під час відключення дозволене (id → початок відключення). */
+    private val manualHold = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val manualOk = setOf("bf4ffa26cf268e7fabyum7")
     private val cloudAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val cloudOn = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     private val failSince = java.util.concurrent.ConcurrentHashMap<String, Long>()
@@ -723,7 +726,7 @@ class BridgeService : Service() {
         var bad = 0
         for (x in ids) {
             val name = Devices.list(this).firstOrNull { it.id == x }?.name ?: x
-            if (TuyaLocal.setSwitch(x, on)) { sOn[x] = on; sNext.remove(x); Shared.log("З телефону: $name → " + (if (on) "увімкнено" else "вимкнено")) }
+            if (TuyaLocal.setSwitch(x, on)) { sOn[x] = on; sNext.remove(x); if (x in manualOk) { if (on) manualHold[x] = Shared.outageStart else manualHold.remove(x) }; Shared.log("З телефону: $name → " + (if (on) "увімкнено" else "вимкнено")) }
             else { bad++; Shared.log("З телефону: $name не відповідає по Wi-Fi") }
         }
         return if (bad == 0) "ok" else "не відповідає по Wi-Fi: $bad"
@@ -920,6 +923,7 @@ class BridgeService : Service() {
         if (grid != Grid.LOST || !autoCut || now - lastEnf < 20_000) return
         lastEnf = now
         for (d in Devices.list(this).filter { it.cut }) {
+            if (d.id in manualOk && manualHold[d.id] == Shared.outageStart) continue   // вмикнув вручну — не чіпаємо
             if (sOn[d.id] == true && now - (enfAt[d.id] ?: 0L) > 120_000L) {
                 enfAt[d.id] = now
                 Shared.log("Світла нема, а ${d.name} увімкнена — вимикаю")
