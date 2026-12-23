@@ -845,7 +845,9 @@ class BridgeService : Service() {
     }
 
     /** Графік ДТЕК: за 5 хв до відключення вимикаємо наперед; якщо світло так і не зникло — вмикаємо після кінця вікна. */
+    private var socLogAt = 0L
     private fun scheduleCheck(now: Long) {
+        if (now - socLogAt > 5 * 60_000L && Shared.live != null) { socLogAt = now; Shared.log("АКБ ${Shared.soc.toInt()}%, ${"%.1f".format(Shared.live!!.batt)} В, навантаження ${Shared.live!!.pLoad} Вт, мережа ${if (Shared.gridOk == false) "нема" else "є"}") }
         runPlan(now)
         enforce(now)
         armOffline(now)
