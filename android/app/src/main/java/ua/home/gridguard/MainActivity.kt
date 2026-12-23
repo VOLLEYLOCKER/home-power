@@ -797,13 +797,10 @@ class MainActivity : Activity() {
                 isEnabled = false; text = "Відправляю…"
                 val topic = prefs.getString("logtopic", null) ?: ("gg-" + java.util.UUID.randomUUID().toString().replace("-", "").take(14)).also { prefs.edit().putString("logtopic", it).apply() }
                 thread {
-                    val body = Journal.dump(48)
-                    val chunks = ArrayList<String>(); val sb = StringBuilder()
-                    for (ln in body.lines()) { if (sb.length + ln.length > 3500) { chunks.add(sb.toString()); sb.setLength(0) }; sb.append(ln).append('\n') }
-                    if (sb.isNotEmpty()) chunks.add(sb.toString())
+                    val body = Journal.dump(24)
                     val stamp = System.currentTimeMillis() / 1000
-                    var err: String? = null
-                    for ((i, ch) in chunks.take(25).withIndex()) { err = Net.publish(topic, ch, "log $stamp ${i + 1}/${minOf(chunks.size, 25)}"); if (err != null) break }
+                    // одне повідомлення (ntfy сам зробить вкладення): раніше було до 25 штук і вичерпувало добовий ліміт
+                    val err: String? = Net.publish(topic, body.takeLast(120_000), "log $stamp 1/1")
                     h.post {
                         isEnabled = true; text = "Відправити журнал Claude"
                         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
