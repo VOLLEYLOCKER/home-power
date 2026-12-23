@@ -42,6 +42,8 @@ object Updater {
 
     @Volatile private var lastTry = 0L
     fun check(ctx: Context, manual: Boolean) {
+        // Клієнт (телефон у режимі перегляду) сам не оновлюється: лише за ручним натисканням у налаштуваннях
+        if (!manual && ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE).getString("mode", "hub") == "view") return
         if (busy) return
         if (System.currentTimeMillis() - lastTry < (if (manual) 60_000L else 20 * 60_000L)) return // не спамимо спробами встановлення
         lastTry = System.currentTimeMillis()

@@ -237,7 +237,7 @@ class MainActivity : Activity() {
         super.onResume()
         h.removeCallbacksAndMessages(null)
         Schedule.refresh()
-        if (!Updater.canInstall(this) && !askedInstall) {
+        if (!viewMode && !Updater.canInstall(this) && !askedInstall) {
             askedInstall = true
             AlertDialog.Builder(this).setTitle("Дозвіл на оновлення")
                 .setMessage("Щоб застосунок оновлювався сам, без підтверджень, один раз дозвольте йому встановлювати оновлення: увімкніть перемикач на наступному екрані.")
