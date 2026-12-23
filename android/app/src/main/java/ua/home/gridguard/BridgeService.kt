@@ -231,6 +231,7 @@ class BridgeService : Service() {
         val id = p.getString("tid", "")!!.trim()
         val sec = p.getString("tsec", "")!!.trim()
         tuya = if (id.isNotEmpty() && sec.isNotEmpty()) Tuya(id, sec) else null
+        App.ctx = applicationContext; Journal.init(applicationContext)
         Shared.log("Старт. Tuya: " + (if (tuya != null) "є ключі" else "НЕМАЄ ключів") + ", автовимкнення: " + autoCut)
         h.removeCallbacksAndMessages(null)
         server?.stop()
@@ -630,6 +631,7 @@ class BridgeService : Service() {
                 try {
                     val m = TuyaLocal.dps(d.id)
                     val on = m?.get("1") ?: m?.get("switch_1")
+                    Journal.sock(d.id, d.name, on != null)
                     if (on == null) {
                         sNext[d.id] = System.currentTimeMillis() + 30_000; sOn.remove(d.id)
                         val fs = failSince.getOrPut(d.id) { System.currentTimeMillis() }

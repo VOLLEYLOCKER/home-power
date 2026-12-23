@@ -178,6 +178,7 @@ class MainActivity : Activity() {
             oldH?.uncaughtException(th, e)
         }
         prefs.getString("crash", null)?.let { Shared.log("ЗБІЙ ПОПЕРЕДНЬОГО ЗАПУСКУ: $it"); prefs.edit().remove("crash").apply() }
+        App.ctx = applicationContext; Journal.init(applicationContext)
         db = Db.get(this)
         if (!Shared.stationAllowed() && prefs.getString("mode", "hub") != "view") {
             prefs.edit().putString("mode", "view").putBoolean("run", false).apply()
@@ -765,6 +766,37 @@ class MainActivity : Activity() {
     }
 
 
+
+    private fun journalCard(col: LinearLayout) {
+        val c = card("Журнал і зв'язок розеток", "за 24 години")
+        if (viewMode) { c.addView(tv("Журнал веде телефон-сервер.", 12f, SEC)); col.addView(c); return }
+        for (l in Journal.summary(24)) c.addView(tv(l, 13f, if (l.contains("на зв'язку 100%") || l.contains("даних немає")) SEC else Color.WHITE).apply { setPadding(0, dp(2), 0, dp(2)) })
+        c.addView(Button(this).apply {
+            text = "Відправити журнал Claude"
+            setOnClickListener {
+                isEnabled = false; text = "Відправляю…"
+                val topic = prefs.getString("logtopic", null) ?: ("gg-" + java.util.UUID.randomUUID().toString().replace("-", "").take(14)).also { prefs.edit().putString("logtopic", it).apply() }
+                thread {
+                    val body = Journal.dump(48)
+                    val chunks = ArrayList<String>(); val sb = StringBuilder()
+                    for (ln in body.lines()) { if (sb.length + ln.length > 3500) { chunks.add(sb.toString()); sb.setLength(0) }; sb.append(ln).append('\n') }
+                    if (sb.isNotEmpty()) chunks.add(sb.toString())
+                    val stamp = System.currentTimeMillis() / 1000
+                    var err: String? = null
+                    for ((i, ch) in chunks.take(25).withIndex()) { err = Net.publish(topic, ch, "log $stamp ${i + 1}/${minOf(chunks.size, 25)}"); if (err != null) break }
+                    h.post {
+                        isEnabled = true; text = "Відправити журнал Claude"
+                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("log", "ntfy-тема журналу: $topic ($stamp)"))
+                        Toast.makeText(this@MainActivity, if (err == null) "Відправлено. Напишіть Claude в чаті: «журнал»" else "Не вдалось: $err", Toast.LENGTH_LONG).show()
+                        if (err == null) AlertDialog.Builder(this@MainActivity).setTitle("Журнал відправлено").setMessage("Напишіть Claude слово «журнал». Якщо це перший раз, вставте у чат скопійований рядок (там назва теми, це не пароль).").setPositiveButton("Ок", null).show()
+                    }
+                }
+            }
+        })
+        col.addView(c)
+    }
+
     private var timersOpen = false
     private fun timersCard(col: LinearLayout) {
         val c = card()
@@ -817,6 +849,7 @@ class MainActivity : Activity() {
         if (!viewMode) btn("Перевірити розетки (Tuya)") { checkTuya() }
         col.addView(top)
         timersCard(col)
+        journalCard(col)
 
         // Журнал: маленьке вікно, гортається пальцем
         val lc = card("Журнал (гортайте)")

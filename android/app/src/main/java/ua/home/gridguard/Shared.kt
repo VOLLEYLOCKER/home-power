@@ -94,6 +94,7 @@ object Shared {
     @Synchronized
     fun log(s: String) {
         lines.add(fmt.format(Date()) + "  " + s)
+        if (!s.startsWith("Регістри:") && !s.startsWith("Wi-Fi сервера:") && !s.startsWith("DPS ")) try { Journal.add(s) } catch (_: Throwable) {}
         while (lines.size > 60) lines.removeAt(0)
     }
 
