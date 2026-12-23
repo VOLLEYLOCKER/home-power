@@ -33,3 +33,6 @@ jobs:
         run: |
           gh release delete latest -y --cleanup-tag || true
           gh release create latest android/app/build/outputs/apk/debug/app-debug.apk --title "v${{ github.run_number }}" --notes "Автоматична збірка GridGuard" --target "${{ github.sha }}"
+          gh release delete watch -y --cleanup-tag || true
+          cp android/wear/build/outputs/apk/debug/wear-debug.apk GridGuard-Watch.apk
+          gh release create watch GridGuard-Watch.apk --title "watch v${{ github.run_number }}" --notes "GridGuard для Galaxy Watch" --target "${{ github.sha }}"

@@ -237,6 +237,7 @@ class MainActivity : Activity() {
         super.onResume()
         h.removeCallbacksAndMessages(null)
         Schedule.refresh()
+        try { WearSync.push(this, prefs.getString("topic", "") ?: "", Shared.hubIp.ifEmpty { prefs.getString("hubip", "") ?: "" }, Shared.tsIp.ifEmpty { prefs.getString("tsip", "") ?: "" }) } catch (_: Throwable) {}
         if (!viewMode && !Updater.canInstall(this) && !askedInstall) {
             askedInstall = true
             AlertDialog.Builder(this).setTitle("Дозвіл на оновлення")
