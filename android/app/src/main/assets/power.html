@@ -1,0 +1,90 @@
+<!DOCTYPE html><html lang="uk"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<link rel="stylesheet" href="common.css"/>
+<style>
+.hd{font-size:16px;font-weight:800;margin:4px 0 6px}
+svg{width:100%;height:210px;display:block}
+.rw{display:flex;align-items:center;gap:10px;padding:10px 6px;border-radius:12px;border:1px solid transparent}
+.rw.sel{background:#0f1c26;border-color:var(--bd)}.rw.dim{opacity:.4}
+.sw{width:12px;height:12px;border-radius:4px;flex:none}
+.rw .nm{flex:1;min-width:0;font-size:15px;font-weight:700}.rw .nm small{display:block;font-size:11px;color:var(--di);font-weight:600;margin-top:2px}
+.rw .vl{font-size:17px;font-weight:800;text-align:right}
+.pill{font-size:12px;font-weight:800;color:var(--amb);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-radius:999px;padding:4px 9px}
+.all{display:none}.all.on{display:inline-block}
+.gl{border-radius:20px;padding:14px;font-size:15px;font-weight:800;width:100%;margin-top:10px;color:#fff;backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 14px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.2)}
+.gl.r{background:linear-gradient(rgba(239,68,68,.55),rgba(239,68,68,.25))}.gl.a{background:linear-gradient(rgba(245,158,11,.5),rgba(245,158,11,.2))}
+</style></head><body>
+<div class="top"><h1>Споживання</h1><button class="btn" id="pb">За 1 годину ▾</button></div>
+<div class="drop" id="pd"><div class="chips" id="pl"></div></div>
+<div class="chips" id="mc" style="margin-top:0"></div>
+<div class="card">
+<div class="hd" id="hd"></div><span class="chip all" id="all">Показати всі ✕</span>
+<svg id="ch" viewBox="0 0 360 210" preserveAspectRatio="none"></svg><div class="sub" id="hint"></div>
+<div id="rows" style="margin-top:6px"></div></div>
+<button class="gl r" id="b1">Вимкнути все важке</button>
+<button class="gl a" id="b2">Вмикати важке по черзі · кожні 5 хв</button>
+<script>
+var $=function(i){return document.getElementById(i)};
+var COL={bf9f8c99ac8efc251eii9s:'#f59e0b',bf17f801d08495a5644cds:'#3b82f6',bf4ffa26cf268e7fabyum7:'#4ade80',bf8298e71c215b7391sbr3:'#ef4444',bf704dab6411e7005ehksz:'#a78bfa',bfcf8d029ddb643a940bax:'#2dd4bf',bf88f44fd2f19e1539nbjh:'#fb923c'};
+var PER=[['Онлайн',0],['30 хв',1800],['1 година',3600],['3 години',10800],['12 годин',43200],['Сьогодні',-1],['Доба',86400],['Тиждень',604800],['Місяць',2592000]],PI=2;
+var MET=['Вт','В','А'],MI=0,SEL=null;
+var S=null,SK=null;
+function f(x,n){return (+x).toFixed(n==null?0:n).replace('.',',')}
+function from(){var p=PER[PI][1];if(p==-1){var d=new Date();d.setHours(0,0,0,0);return Math.floor(d/1000)}return Android.clock()-p}
+function hd(){$('pb').textContent=(PI==0?'Онлайн':'За '+PER[PI][0].toLowerCase())+' ▾';
+ $('pl').innerHTML=PER.map(function(p,i){return '<span class="chip'+(i==PI?' on':'')+'" data-i="'+i+'">'+p[0]+'</span>'}).join('');
+ Array.prototype.forEach.call($('pl').children,function(c){c.onclick=function(){PI=+c.getAttribute('data-i');$('pd').classList.remove('open');hd();load()}});
+ $('mc').innerHTML=MET.map(function(m,i){return '<span class="chip'+(i==MI?' on':'')+'" data-i="'+i+'">'+m+'</span>'}).join('');
+ Array.prototype.forEach.call($('mc').children,function(c){c.onclick=function(){MI=+c.getAttribute('data-i');hd();draw()}})}
+$('pb').onclick=function(){$('pd').classList.toggle('open')};
+$('all').onclick=function(){SEL=null;draw()};
+$('b1').onclick=function(){Android.cutAll()};$('b2').onclick=function(){Android.restoreSeq()};
+function load(){
+ SK=JSON.parse(Android.socks());
+ if(PI==0)S=JSON.parse(Android.live());else{var fr=from(),to=Android.clock(),step=Math.max(60,Math.floor((to-fr)/240/60)*60);S=JSON.parse(Android.hist(fr,to,step))}
+ draw()}
+function vOf(id){var r=(SK.socks||[]).filter(function(x){return x.id==id})[0];return r}
+function series(){ // [{id,name,color,pts:[w..],kwh}]
+ var out=[];if(!S||!S.t||S.t.length<2)return out;var t=S.t,n=t.length;
+ function kwh(a){var s=0;for(var i=0;i<n-1;i++)s+=a[i]*(t[i+1]-t[i])/3600;return s/1000}
+ out.push({id:'_inv',name:'Весь дім · інвертор',color:'#f1f5f9',pts:S.p,kwh:kwh(S.p)});
+ (S.ids||[]).forEach(function(id,k){out.push({id:id,name:S.n[k],color:COL[id]||'#94a3b8',pts:S.w[k],kwh:kwh(S.w[k])})});
+ return out}
+function draw(){
+ var sr=series();var ok=SK.ok!==false;
+ var sum=0;(SK.socks||[]).forEach(function(x){sum+=x.w||0});
+ var invNow=S&&S.p&&S.p.length?S.p[S.p.length-1]:(SK.home||0);
+ $('hd').textContent='Розетки: '+f(sum)+' Вт · інвертор: '+f(invNow)+' Вт';
+ $('all').className='chip all'+(SEL?' on':'');
+ // chart
+ var svg=$('ch');var W=360,H=210,L=34,B=18,T=6;
+ if(!sr.length||MI==1){svg.innerHTML='<text x="180" y="105" fill="#627688" font-size="13" text-anchor="middle">'+(MI==1?'Історія напруги не зберігається — дивись значення в рядках':(PI==0?'Збираю дані…':'Даних за цей період ще немає'))+'</text>';$('hint').textContent=''}
+ else{
+  var div=MI==2?1:1;var t=S.t,t0=t[0],t1=t[t.length-1],mx=10;
+  function val(s,i){var w=s.pts[i]||0;if(MI==2){var r=vOf(s.id);var v=r&&r.v>0?r.v:230;return w/v}return w}
+  sr.forEach(function(s){if(SEL&&SEL!=s.id)return;for(var i=0;i<t.length;i++)mx=Math.max(mx,val(s,i))});
+  var nice=function(v){var p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p;return (m<=1?1:m<=2?2:m<=5?5:10)*p};mx=nice(mx);
+  var X=function(ts){return L+(W-L-4)*((ts-t0)/Math.max(1,t1-t0))},Y=function(v){return T+(H-T-B)*(1-v/mx)};
+  var h='';for(var g=0;g<=4;g++){var v=mx*g/4,y=Y(v);h+='<line x1="'+L+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#1e2e3c" stroke-width="1"/><text x="'+(L-4)+'" y="'+(y+4)+'" fill="#627688" font-size="10" text-anchor="end">'+f(MI==2?v:v,MI==2?1:0)+'</text>'}
+  for(var g=0;g<=3;g++){var ts=t0+(t1-t0)*g/3,d=new Date(ts*1000);h+='<text x="'+X(ts)+'" y="'+(H-3)+'" fill="#627688" font-size="10" text-anchor="'+(g==0?'start':g==3?'end':'middle')+'">'+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+'</text>'}
+  sr.forEach(function(s){var dim=SEL&&SEL!=s.id;var d='';for(var i=0;i<t.length;i++)d+=(i?'L':'M')+X(t[i]).toFixed(1)+' '+Y(val(s,i)).toFixed(1);
+   var fill=SEL==s.id?'<path d="'+d+' L'+X(t1)+' '+Y(0)+' L'+X(t0)+' '+Y(0)+' Z" fill="'+s.color+'" opacity=".22"/>':'';
+   h+=fill+'<path d="'+d+'" fill="none" stroke="'+s.color+'" stroke-width="'+(s.id=='_inv'?2.4:1.8)+'" opacity="'+(dim?.15:1)+'" vector-effect="non-scaling-stroke"/>'});
+  svg.innerHTML=h;$('hint').textContent=MI==2?'Ампери оцінено: Вт ÷ поточна напруга':''}
+ // rows
+ var rows='';
+ var allRows=[{id:'_inv',name:'Весь дім · інвертор',color:'#f1f5f9'}].concat((SK.socks||[]).map(function(x){return {id:x.id,name:x.name,color:COL[x.id]||'#94a3b8'}}));
+ allRows.forEach(function(r){
+  var s=sr.filter(function(x){return x.id==r.id})[0],so=vOf(r.id);var unk=r.id!='_inv'&&(!so||so.on===null);
+  var val;
+  if(unk)val='<span class="pill">немає зв\'язку</span><div class="sub">—</div>';
+  else{var main;
+   if(r.id=='_inv')main=MI==0?f(invNow)+' Вт':MI==1?(SK.gridV?'':'—'):'—';
+   else main=MI==0?f(so.on?so.w:0)+' Вт':MI==1?(so.v>0?f(so.v)+' В':'—'):(so.on&&so.a!=null?f(so.a,2)+' А':'0,00 А');
+   if(r.id=='_inv'&&MI>0)main='—';
+   val=main+(s?'<div class="sub">за період: '+f(s.kwh,2)+' кВт·год</div>':'')}
+  rows+='<div class="rw'+(SEL==r.id?' sel':SEL?' dim':'')+'" data-id="'+r.id+'"><span class="sw" style="background:'+r.color+'"></span><div class="nm">'+r.name+'</div><div class="vl">'+val+'</div></div>'});
+ $('rows').innerHTML=rows;
+ Array.prototype.forEach.call(document.querySelectorAll('.rw'),function(e){e.onclick=function(){var id=e.getAttribute('data-id');SEL=SEL==id?null:id;draw()}})}
+var LT=0;window.tick=function(){var iv=PI==0?4000:30000;if(Date.now()-LT<iv)return;LT=Date.now();load()};
+hd();load();LT=Date.now();
+</script></body></html>

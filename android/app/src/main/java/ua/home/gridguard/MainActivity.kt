@@ -264,6 +264,12 @@ class MainActivity : Activity() {
             if (vv != null) { homeJson = homeJson(vv); if (homeReady) push(); return }
         }
         if (viewMode) pollViewer()
+        if (key == "Відключення" || key == "Розетки") {
+            val nm = if (key == "Відключення") "outages" else "power"
+            if (!(pageName == nm && pageWeb?.isAttachedToWindow == true)) { body.removeAllViews(); body.addView(pageView(nm), FrameLayout.LayoutParams(-1, -1)); screen = null }
+            else if (!force) pageWeb?.evaluateJavascript("if(window.tick)tick()", null)
+            return
+        }
         val sv = screen
         val keep = if (!force && sv != null) sv.scrollY else 0
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(16), dp(12), dp(16)) }
@@ -387,6 +393,106 @@ class MainActivity : Activity() {
         val lvl = if (viewMode) Shared.loadLevel(v.p) else Shared.curLoadLevel
         o.put("lvl", lvl); o.put("lvlText", if (lvl > 0) Shared.loadText(lvl) + " (${v.p} Вт)" else "")
         return o.toString()
+    }
+
+
+    // ===== Вкладки «Відключення» і «Розетки» — веб-сторінки з даними через міст =====
+    private var pageWeb: WebView? = null
+    private var pageName = ""
+    private fun tariffNow(): Double = if (viewMode) Shared.tariff else (prefs.getString("tar", "4.32")!!.replace(',', '.').toDoubleOrNull() ?: 4.32)
+
+    inner class PageBridge {
+        @android.webkit.JavascriptInterface fun clock(): Long = now()
+        @android.webkit.JavascriptInterface fun cfg(): String = JSONObject().put("tar", tariffNow()).put("cap", Shared.capOf(prefs.getString("cap", "5300"))).toString()
+        /** Відключення + фази «увімкнення/зарядка», від `from`. */
+        @android.webkit.JavascriptInterface fun out(from: Long): String {
+            val tar = tariffNow(); val cap = Shared.capOf(prefs.getString("cap", "5300"))
+            val evs = db.events(from)
+            val arr = org.json.JSONArray()
+            for ((i, e) in evs.withIndex()) {
+                val live = e[1] <= 0L; val end = if (live) now() else e[1]
+                val rg = db.range(e[0], end)
+                val mins = db.minutes(e[0], end)
+                val o = JSONObject().put("s", e[0]).put("e", if (live) 0 else end).put("live", live)
+                    .put("wh", rg.wh).put("avg", rg.avg).put("peak", rg.peak).put("peakTs", rg.peakTs).put("socA", rg.socA).put("socB", rg.socB)
+                    .put("vA", if (mins.isNotEmpty()) mins.first()[1] else -1.0).put("vB", if (mins.isNotEmpty()) mins.last()[1] else -1.0)
+                    .put("uah", rg.wh / 1000.0 * tar)
+                if (!live) {
+                    val nextS = if (i + 1 < evs.size) evs[i + 1][0] else now()
+                    val lim = minOf(nextS, end + 12 * 3600)
+                    val ms = db.minutes(end, lim)
+                    if (ms.size > 2) {
+                        // зарядка триває, поки вольти/відсотки ростуть; кінець — коли досягли максимуму
+                        val rows = db.series(end, lim)
+                        var maxSoc = -1.0; var maxTs = end
+                        for (r in rows) if (r.onGrid && r.soc > maxSoc + 0.4) { maxSoc = r.soc; maxTs = r.ts }
+                        val cEnd = if (maxSoc >= 0) maxTs + 60 else end
+                        val cm = db.minutes(end, maxOf(cEnd, end + 60))
+                        val cr = db.range(end, maxOf(cEnd, end + 60))
+                        val sA = if (cm.isNotEmpty()) db.range(end, end + 120).socA else -1.0
+                        val sB = cr.socB
+                        val chWh = if (sA >= 0 && sB >= sA) (sB - sA) / 100.0 * cap else 0.0
+                        o.put("ch", JSONObject().put("s", end).put("e", cEnd).put("wh", chWh).put("avg", cr.avg).put("peak", cr.peak).put("peakTs", cr.peakTs)
+                            .put("socA", sA).put("socB", sB).put("vA", if (cm.isNotEmpty()) cm.first()[1] else -1.0).put("vB", if (cm.isNotEmpty()) cm.last()[1] else -1.0)
+                            .put("uah", chWh / 1000.0 * tar))
+                    }
+                }
+                arr.put(o)
+            }
+            val st = db.stats(from)
+            val off = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000L
+            val days = org.json.JSONArray()
+            for (d in db.byDay(from, off)) days.put(JSONObject().put("t", d.dayIdx * 86400 - off).put("min", d.battMin).put("wh", d.wh))
+            return JSONObject().put("ev", arr).put("grid", st.totalWh - st.battWh).put("batt", st.battWh).put("battMin", st.battMin).put("days", days).toString()
+        }
+        /** Стовпчики споживання: [ts, Вт, є мережа]. */
+        @android.webkit.JavascriptInterface fun bars(from: Long, to: Long): String {
+            val step = maxOf(60L, (to - from) / 240 / 60 * 60)
+            val ms = db.minutes(from, to)
+            val a = org.json.JSONArray()
+            var bt = -1L; var sum = 0.0; var n = 0; var g = 1
+            fun flush() { if (n > 0) a.put(org.json.JSONArray().put(bt).put(Math.round(sum / n)).put(g)) }
+            for (m in ms) {
+                val b = (m[0].toLong() / step) * step
+                if (b != bt) { flush(); bt = b; sum = 0.0; n = 0; g = 1 }
+                sum += m[2]; n++; if (m[3] < 1) g = 0
+            }
+            flush()
+            return a.toString()
+        }
+        @android.webkit.JavascriptInterface fun live(): String {
+            val l: PowerData.Series? = if (viewMode) viewLive else PowerData.live(this@MainActivity, 200)
+            return if (l == null) "{}" else PowerData.toJson(l).toString()
+        }
+        @android.webkit.JavascriptInterface fun hist(from: Long, to: Long, step: Long): String {
+            val r: PowerData.Series? = try {
+                if (viewMode) { val j = hubGet("/hist?f=$from&t=$to&s=$step", 15000); if (j != null && j.has("t")) PowerData.fromJson(j) else null }
+                else PowerData.hist(this@MainActivity, from, to, step)
+            } catch (e: Throwable) { null }
+            return if (r == null) "{}" else PowerData.toJson(r).toString()
+        }
+        @android.webkit.JavascriptInterface fun socks(): String {
+            val a = org.json.JSONArray()
+            for (d in Shared.socks) a.put(JSONObject().put("id", d.id).put("name", d.name).put("on", if (d.on == null) JSONObject.NULL else d.on).put("w", d.w ?: 0.0).put("v", d.v ?: JSONObject.NULL).put("a", d.a ?: JSONObject.NULL))
+            val cg = cur()
+            return JSONObject().put("socks", a).put("ok", cg?.ok ?: true).put("home", cg?.p ?: 0).toString()
+        }
+        @android.webkit.JavascriptInterface fun cutAll() { h.post { if (viewMode) sendCmd("all", false) else for (d in Devices.list(this@MainActivity).filter { it.cut }) hubToggle(d.id, false) } }
+        @android.webkit.JavascriptInterface fun restoreSeq() { h.post {
+            if (viewMode) sendCmd("seq", true) else { Devices.planRestore(this@MainActivity, 0); Toast.makeText(this@MainActivity, "Увімкну по одній: зараз, +5, +10, +15, +20 хв", Toast.LENGTH_LONG).show() } } }
+    }
+
+    private fun pageView(name: String): WebView {
+        if (pageName != name) pageWeb = null
+        val w = pageWeb ?: WebView(this).apply {
+            setBackgroundColor(0xFF0B1218.toInt())
+            settings.javaScriptEnabled = true; settings.allowFileAccess = true; settings.textZoom = 100
+            isHorizontalScrollBarEnabled = false; isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER
+            addJavascriptInterface(PageBridge(), "Android")
+            loadUrl("file:///android_asset/$name.html")
+        }.also { pageWeb = it; pageName = name }
+        (w.parent as? ViewGroup)?.removeView(w)
+        return w
     }
 
     private fun webHome(): WebView {

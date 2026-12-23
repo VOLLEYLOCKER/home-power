@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="uk"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<link rel="stylesheet" href="common.css"/>
+<style>
+.bars{display:flex;align-items:flex-end;gap:1px;height:130px;position:relative}
+.bars div{flex:1;min-width:1px;background:#3b82f6;border-radius:1px 1px 0 0}.bars div.b{background:var(--amb)}
+.tip{font-size:14px;font-weight:800;min-height:20px;color:var(--tx);margin-bottom:4px}
+.row{border:1px solid var(--bd);border-radius:14px;margin-bottom:8px;overflow:hidden;background:#0d161e}
+.rh{display:flex;align-items:center;gap:10px;padding:11px 12px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--red);flex:none}.dot.y{background:var(--yel)}
+.dot.live{animation:bl 1.2s infinite}@keyframes bl{50%{opacity:.25}}
+.row.lv{border-color:var(--red)}
+.rh .m{flex:1;min-width:0}.rh .n{font-size:15px;font-weight:800}.rh .d{font-size:12px;color:var(--mu);margin-top:2px}
+.rh .r{text-align:right;font-size:13px;font-weight:800}.rh .r small{display:block;color:var(--mu);font-weight:600;margin-top:2px}
+.rb{display:none;padding:2px 12px 12px}.row.open .rb{display:block}.row .ar{color:var(--mu);transition:.2s}.row.open .ar{transform:rotate(180deg)}
+.ph{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;margin:10px 0 6px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.t{background:#0f1922;border:1px solid var(--bd);border-radius:11px;padding:8px 10px}.t .k{font-size:11px;color:var(--di);font-weight:700}.t .v{font-size:16px;font-weight:800;margin-top:2px}.t .s{font-size:11px;color:var(--mu);margin-top:1px}
+.line{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--bd);font-size:14px}.line:last-child{border:0}.line b{font-weight:800}
+.fold{display:flex;justify-content:space-between;align-items:center}
+</style></head><body>
+<div class="top"><h1 style="font-size:20px">Відключення</h1><button class="btn" id="fb">…</button></div>
+<div class="drop" id="fd"><div class="lb">ПОКАЗУВАТИ</div><div class="chips" id="fm"></div><div class="lb">ПЕРІОД</div><div class="chips" id="fp"></div></div>
+<div class="card"><div class="ct">Споживання, Вт</div><div class="tip" id="tip">&nbsp;</div><div class="bars" id="bars"></div>
+<div class="chips" id="cr"></div><div class="sub" id="cs"></div></div>
+<div class="ct" style="margin:14px 2px 8px">ОСТАННІ 10 ВІДКЛЮЧЕНЬ</div><div id="list"></div>
+<div class="card" id="grid"></div>
+<div class="card"><div class="fold" onclick="document.getElementById('days').style.display=document.getElementById('days').style.display=='none'?'block':'none'"><div class="ct" style="margin:0">За днями</div><span class="ar" style="color:var(--mu)">▾</span></div><div id="days" style="display:none;margin-top:8px"></div></div>
+<script>
+var $=function(i){return document.getElementById(i)};
+var MODES=['Все','Тільки без світла','Тільки зі світлом'],MODE=1;
+var PER=[['1 г',3600],['3 г',10800],['12 г',43200],['Сьогодні',-1],['Доба',86400],['2 д',172800],['3 д',259200],['Тиждень',604800],['Місяць',2592000],['Рік',31536000],['Все',0]],PI=7;
+var CR=[['30 хв',1800],['1 г',3600],['6 г',21600],['Доба',86400]],CI=1;
+var OPEN={};
+function f(x,n){return (+x).toFixed(n==null?1:n).replace('.',',')}
+function hm(t){var d=new Date(t*1000);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function dm(t){var d=new Date(t*1000);return ('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)}
+function dur(s){var m=Math.round(s/60);if(m>=60)return Math.floor(m/60)+' г '+(m%60)+' хв';return m+' хв'}
+function kw(wh){return f(wh/1000,wh<10000?2:1)+' кВт·год'}
+function from(){var p=PER[PI][1];if(p==-1){var d=new Date();d.setHours(0,0,0,0);return Math.floor(d/1000)}if(p==0)return 0;return Android.clock()-p}
+function chips(id,arr,cur,fn){$(id).innerHTML=arr.map(function(a,i){return '<span class="chip'+(i==cur?' on':'')+'" data-i="'+i+'">'+(a.push?a[0]:a)+'</span>'}).join('');Array.prototype.forEach.call($(id).children,function(c){c.onclick=function(){fn(+c.getAttribute('data-i'))}})}
+function head(){$('fb').textContent=MODES[MODE]+' · '+PER[PI][0]+' ▾';chips('fm',MODES,MODE,function(i){MODE=i;head();load()});chips('fp',PER,PI,function(i){PI=i;head();load();$('fd').classList.remove('open')})}
+$('fb').onclick=function(){$('fd').classList.toggle('open')};
+function tile(k,v,s){return '<div class="t"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>'}
+function sec(o,kind){
+  var col=kind=='ch'?'y':'';var ttl=kind=='ch'?'УВІМКНЕННЯ · ЗАРЯДКА':'ВІДКЛЮЧЕННЯ';
+  var soc=o.socA>=0?Math.round(o.socA)+'% → '+Math.round(o.socB)+'%':'—';var dp=o.socA>=0?Math.round(o.socB-o.socA):null;
+  var v=o.vA>0?f(o.vA)+' → '+f(o.vB)+' В':'—';
+  var end=o.e?hm(o.e):'іде';
+  return '<div class="ph"><span class="dot '+col+'"></span>'+ttl+' <span class="sub">'+hm(o.s)+' – '+end+'</span></div><div class="tiles">'+
+   tile(kind=='ch'?'Заряджено':'Спожито',kw(o.wh))+tile(kind=='ch'?'Середнє під час зарядки':'Середнє',Math.round(o.avg)+' Вт')+
+   tile('Пік',Math.round(o.peak)+' Вт',o.peakTs?'о '+hm(o.peakTs):'')+tile('Гривні',f(o.uah,2)+' ₴')+
+   tile('Відсотки',soc,dp==null?'':(dp>0?'+':'−')+Math.abs(dp)+'%')+tile('Час',dur((o.e||Android.clock())-o.s))+tile('Вольти',v)+'</div>'}
+function load(){
+  var fr=from(),to=Android.clock();
+  var D=JSON.parse(Android.out(fr));
+  var ev=D.ev.slice().reverse();var tot=D.ev.length;
+  var html='';
+  ev.slice(0,MODE==2?0:10).forEach(function(o,i){
+    var n=tot-i;var key=o.s;var op=OPEN[key];
+    html+='<div class="row'+(op?' open':'')+(o.live?' lv':'')+'" data-k="'+key+'"><div class="rh"><span class="dot'+(o.live?' live':'')+'"></span><div class="m"><div class="n">'+n+'-те відключення</div><div class="d">'+dm(o.s)+' · '+hm(o.s)+' – '+(o.live?'іде':hm(o.e))+'</div></div><div class="r">'+dur((o.e||to)-o.s)+'<small>'+kw(o.wh)+'</small></div><span class="ar">▾</span></div><div class="rb">'+sec(o,'out')+(o.ch?sec(o.ch,'ch'):'')+'</div></div>'});
+  if(!html)html='<div class="card sub">'+(MODE==2?'Показано лише періоди зі світлом — дивись «Коли світло є» нижче':'За цей період відключень не було')+'</div>';
+  $('list').innerHTML=html;
+  Array.prototype.forEach.call(document.querySelectorAll('.row'),function(r){r.querySelector('.rh').onclick=function(){r.classList.toggle('open');OPEN[r.getAttribute('data-k')]=r.classList.contains('open')}});
+  $('grid').innerHTML='<div class="ct">Коли світло є</div><div class="tiles">'+tile('Спожито з мережі',kw(D.grid))+tile('Від батареї',kw(D.batt),dur(D.battMin*60))+'</div>';
+  $('days').innerHTML=D.days.length?D.days.map(function(d){return '<div class="line"><span>'+dm(d.t)+'</span><b>'+dur(d.min*60)+' · '+kw(d.wh)+'</b></div>'}).join(''):'<div class="sub">Даних ще немає</div>';
+  bars()}
+function bars(){
+  var to=Android.clock(),fr=to-CR[CI][1];var a=JSON.parse(Android.bars(fr,to));
+  chips('cr',CR,CI,function(i){CI=i;bars()});
+  var mx=1;a.forEach(function(x){if(x[1]>mx)mx=x[1]});
+  $('bars').innerHTML=a.map(function(x,i){return '<div class="'+(x[2]?'':'b')+'" data-i="'+i+'" style="height:'+Math.max(2,x[1]/mx*100)+'%"></div>'}).join('');
+  $('cs').textContent=a.length?'Помаранчеве — без світла (з батареї) · синє — зі світлом':'Даних за цей період немає';
+  var tp=function(e){var r=$('bars').getBoundingClientRect(),x=(e.touches?e.touches[0].clientX:e.clientX)-r.left,i=Math.max(0,Math.min(a.length-1,Math.floor(x/r.width*a.length)));if(a[i])$('tip').textContent=hm(a[i][0])+' · '+a[i][1]+' Вт'};
+  $('bars').ontouchstart=$('bars').ontouchmove=$('bars').onclick=tp}
+var LT=0;window.tick=function(){if(Date.now()-LT<15000)return;LT=Date.now();load()};
+head();load();
+</script></body></html>
