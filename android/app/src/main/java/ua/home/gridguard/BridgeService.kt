@@ -495,7 +495,7 @@ class BridgeService : Service() {
             aggMin = min; aggN = 0; gSum = 0.0; bSum = 0.0; pSum = 0.0; socSum = 0.0
         }
         aggN++; gSum += g; bSum += b; pSum += pLoad; socSum += Shared.soc
-        if (nowMs - lastPub > 10 * 60_000L && pending.isNotEmpty()) publish()
+        if (nowMs - lastPub > 20 * 60_000L && pending.isNotEmpty()) publish()
     }
 
     private fun localIp(): String {
@@ -851,7 +851,7 @@ class BridgeService : Service() {
         runPlan(now)
         enforce(now)
         armOffline(now)
-        if (now - lastUpd > 15 * 60_000L) { lastUpd = now; thread { Updater.check(applicationContext, false) } }
+        if (now - lastUpd > 3 * 3600_000L) { lastUpd = now; thread { Updater.check(applicationContext, false) } }
         if (now - lastSched < 10_000) return
         lastSched = now
         Schedule.refresh()
