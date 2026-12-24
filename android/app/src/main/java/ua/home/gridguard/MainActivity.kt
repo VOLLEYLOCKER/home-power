@@ -801,6 +801,16 @@ class MainActivity : Activity() {
 
 
 
+    /** Кладе файл у «Завантаження» (без дозволів, Android 10+). */
+    private fun saveDl(name: String, mime: String, data: ByteArray) {
+        val v = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name); put(android.provider.MediaStore.Downloads.MIME_TYPE, mime)
+            put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+        }
+        val u = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: throw IllegalStateException("немає доступу")
+        contentResolver.openOutputStream(u)?.use { it.write(data) }
+    }
+
     private fun journalCard(col: LinearLayout) {
         val c = card("Журнал і зв'язок розеток", "за 24 години")
         if (viewMode) { c.addView(tv("Журнал веде телефон-сервер.", 12f, SEC)); col.addView(c); return }
@@ -816,7 +826,14 @@ class MainActivity : Activity() {
                     // одне повідомлення (ntfy сам зробить вкладення): раніше було до 25 штук і вичерпувало добовий ліміт
                     var err: String? = Net.publish(topic, body.take(120_000), "log $stamp 1/2")
                     if (err == null) { val gz = Telemetry.gz(24); if (gz != null) err = Net.publishBytes(topic, gz, "tel $stamp 2/2", "tel-$stamp.csv.gz") else Net.publish(topic, "телеметрії ще нема", "tel $stamp 2/2") }
+                    var saved = ""
+                    if (err != null) saved = try {
+                        saveDl("gridguard-журнал-$stamp.txt", "text/plain", body.toByteArray())
+                        val gz2 = Telemetry.gz(24); if (gz2 != null) saveDl("gridguard-тел-$stamp.csv.gz", "application/gzip", gz2)
+                        " Збережено у «Завантаження»: gridguard-журнал-$stamp.txt" + (if (gz2 != null) " і gridguard-тел-$stamp.csv.gz" else "") + " — прикріпіть їх у чат Claude."
+                    } catch (e: Throwable) { "" }
                     h.post {
+                        if (saved.isNotEmpty()) AlertDialog.Builder(this@MainActivity).setTitle("ntfy не прийняв").setMessage("$err\n\n" + saved.trim()).setPositiveButton("OK", null).show()
                         isEnabled = true; text = "Відправити журнал Claude"
                         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("log", "ntfy-тема журналу: $topic ($stamp)"))
