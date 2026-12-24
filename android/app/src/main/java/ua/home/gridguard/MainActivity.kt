@@ -417,6 +417,16 @@ class MainActivity : Activity() {
         @android.webkit.JavascriptInterface fun clock(): Long = now()
         @android.webkit.JavascriptInterface fun cfg(): String = JSONObject().put("tar", tariffNow()).put("cap", Shared.capOf(prefs.getString("cap", "5300"))).toString()
         /** Відключення + фази «увімкнення/зарядка», від `from`. */
+        /** Енергія по розетках (Вт·год) і виміряна зарядка за період — з хвилинних записів. */
+        private fun skWh(a: Long, b: Long): Pair<JSONObject, Double> {
+            val per = HashMap<String, Double>(); var chg = 0.0; var has = false
+            for ((_, id, w) in try { db.skRows(a, b, 60) } catch (e: Throwable) { emptyList() }) {
+                if (id == "_chg") { chg += w / 60.0; has = true } else if (id != "_inv") per[id] = (per[id] ?: 0.0) + w / 60.0
+            }
+            val o = JSONObject(); val names = Devices.list(this@MainActivity).associate { it.id to it.name }
+            for ((id, wh) in per) if (wh >= 1.0) o.put(names[id] ?: id, Math.round(wh))
+            return Pair(o, if (has) chg else -1.0)
+        }
         @android.webkit.JavascriptInterface fun out(from: Long): String {
             val tar = tariffNow(); val cap = Shared.capOf(prefs.getString("cap", "5300"))
             val evs = db.events(from)
@@ -428,7 +438,7 @@ class MainActivity : Activity() {
                 val o = JSONObject().put("s", e[0]).put("e", if (live) 0 else end).put("live", live)
                     .put("wh", rg.wh).put("avg", rg.avg).put("peak", rg.peak).put("peakTs", rg.peakTs).put("socA", rg.socA).put("socB", rg.socB)
                     .put("vA", if (mins.isNotEmpty()) mins.first()[1] else -1.0).put("vB", if (mins.isNotEmpty()) mins.last()[1] else -1.0)
-                    .put("uah", rg.wh / 1000.0 * tar)
+                    .put("uah", rg.wh / 1000.0 * tar).put("sk", skWh(e[0], end).first)
                 if (!live) {
                     val nextS = if (i + 1 < evs.size) evs[i + 1][0] else now()
                     val lim = minOf(nextS, end + 12 * 3600)
@@ -443,8 +453,9 @@ class MainActivity : Activity() {
                         val cr = db.range(end, maxOf(cEnd, end + 60))
                         val sA = if (cm.isNotEmpty()) db.range(end, end + 120).socA else -1.0
                         val sB = cr.socB
-                        val chWh = if (sA >= 0 && sB >= sA) (sB - sA) / 100.0 * cap else 0.0
-                        o.put("ch", JSONObject().put("s", end).put("e", cEnd).put("wh", chWh).put("avg", cr.avg).put("peak", cr.peak).put("peakTs", cr.peakTs)
+                        val est = if (sA >= 0 && sB >= sA) (sB - sA) / 100.0 * cap else 0.0
+                        val skc = skWh(end, maxOf(cEnd, end + 60)); val chWh = if (skc.second >= 0) skc.second else est
+                        o.put("ch", JSONObject().put("meas", skc.second >= 0).put("sk", skc.first).put("est", est).put("s", end).put("e", cEnd).put("wh", chWh).put("avg", cr.avg).put("peak", cr.peak).put("peakTs", cr.peakTs)
                             .put("socA", sA).put("socB", sB).put("vA", if (cm.isNotEmpty()) cm.first()[1] else -1.0).put("vB", if (cm.isNotEmpty()) cm.last()[1] else -1.0)
                             .put("uah", chWh / 1000.0 * tar))
                     }

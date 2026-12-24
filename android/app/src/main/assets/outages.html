@@ -41,6 +41,7 @@ function from(){var p=PER[PI][1];if(p==-1){var d=new Date();d.setHours(0,0,0,0);
 function chips(id,arr,cur,fn){$(id).innerHTML=arr.map(function(a,i){return '<span class="chip'+(i==cur?' on':'')+'" data-i="'+i+'">'+(a.push?a[0]:a)+'</span>'}).join('');Array.prototype.forEach.call($(id).children,function(c){c.onclick=function(){fn(+c.getAttribute('data-i'))}})}
 function head(){$('fb').textContent=MODES[MODE]+' · '+PER[PI][0]+' ▾';chips('fm',MODES,MODE,function(i){MODE=i;head();load()});chips('fp',PER,PI,function(i){PI=i;head();load();$('fd').classList.remove('open')})}
 $('fb').onclick=function(){$('fd').classList.toggle('open')};
+function skl(o,kind){var s=o.sk||{},ks=Object.keys(s).sort(function(a,b){return s[b]-s[a]});if(!ks.length)return '';return '<div class="t" style="margin-top:6px"><div class="k">'+(kind=='ch'?'Розетки під час зарядки':'Розетки під час відключення')+'</div>'+ks.map(function(k){return '<div style="display:flex;justify-content:space-between;font-size:13px;margin-top:3px"><span>'+k+'</span><b>'+kw(s[k])+'</b></div>'}).join('')+'</div>'+(kind=='ch'&&o.meas===false?'<div class="s" style="margin-top:4px">Заряджено — оцінка за відсотками, не вимір</div>':'')}
 function tile(k,v,s){return '<div class="t"><div class="k">'+k+'</div><div class="v">'+v+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>'}
 function sec(o,kind){
   var col=kind=='ch'?'y':'';var ttl=kind=='ch'?'УВІМКНЕННЯ · ЗАРЯДКА':'ВІДКЛЮЧЕННЯ';
@@ -50,7 +51,7 @@ function sec(o,kind){
   return '<div class="ph"><span class="dot '+col+'"></span>'+ttl+' <span class="sub">'+hm(o.s)+' – '+end+'</span></div><div class="tiles">'+
    tile(kind=='ch'?'Заряджено':'Спожито',kw(o.wh))+tile(kind=='ch'?'Середнє під час зарядки':'Середнє',Math.round(o.avg)+' Вт')+
    tile('Пік',Math.round(o.peak)+' Вт',o.peakTs?'о '+hm(o.peakTs):'')+tile('Гривні',f(o.uah,2)+' ₴')+
-   tile('Відсотки',soc,dp==null?'':(dp>0?'+':'−')+Math.abs(dp)+'%')+tile('Час',dur((o.e||Android.clock())-o.s))+tile('Вольти',v)+'</div>'}
+   tile('Відсотки',soc,dp==null?'':(dp>0?'+':'−')+Math.abs(dp)+'%')+tile('Час',dur((o.e||Android.clock())-o.s))+tile('Вольти',v)+'</div>'+skl(o,kind)}
 function load(){
   var fr=from(),to=Android.clock();
   var D=JSON.parse(Android.out(fr));
