@@ -903,7 +903,7 @@ function setData(d){
   var lv=$('lvl');if(d.lvl>0){lv.style.display='';setTxt(lv,d.lvlText);lv.style.background=d.lvl==3?'#ef4444':d.lvl==2?'#e67e22':'#f0a020';lv.style.color=d.lvl==1?'#000':'#fff'}else lv.style.display='none';
   var ok=d.ok,soc=Math.max(0,Math.min(100,d.soc)),ch=ok&&d.chg>50,col=zcol(soc);
   $('plq').className='plq '+(ok?'on':'off');setTxt($('plqT'),ok?'СВІТЛО Є':'СВІТЛА НЕМАЄ');
-  setTxt($('plqS'),ok?('вже '+(d.onDur||'—')+(ch?' · заряджається':'')):('вже '+(d.outDur||'—')));setTxt($('plqN'),d.phaseNext||'');
+  setTxt($('plqS'),ok?('вже '+(d.onDur||'—')+(ch?' · заряджається':'')):('вже '+(d.outDur||'—')));setTxt($('plqN'),d.stale?'⚠ дані застарілі (немає зв\'язку зі станцією) — останні '+d.upd:(d.phaseNext||''));
   setTxt($('meta'),d.upd);$('tm').className='tm'+(d.stale?' bad':'');
   $('plugg').style.color=ok?'#2ce59b':'#8fa3b5';$('slash').style.display=ok?'none':'';
   var wr=$('wire');wr.setAttribute('class',ok?'fl':'dimw');if(ok)wr.setAttribute('stroke','#2ce59b');else wr.removeAttribute('stroke');
