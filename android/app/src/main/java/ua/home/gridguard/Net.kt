@@ -6,6 +6,9 @@ import java.net.URL
 
 /** Безкоштовна «пошта» ntfy.sh: телефон сервера кладе туди дані, телефон дружини їх забирає. */
 object Net {
+    /** Причина відмови з відповіді ntfy (напр. «too many requests» / ліміт повідомлень за добу). */
+    private fun errBody(c: HttpURLConnection): String = try { (c.errorStream?.bufferedReader()?.readText() ?: "").take(160) } catch (_: Exception) { "" }
+
     fun publish(topic: String, body: String, title: String? = null, priority: String? = null): String? {
         return try {
             val c = URL("https://ntfy.sh/$topic").openConnection() as HttpURLConnection
@@ -16,7 +19,7 @@ object Net {
             c.doOutput = true
             c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             val code = c.responseCode
-            if (code in 200..299) null else "ntfy код $code"
+            if (code in 200..299) null else "ntfy код $code " + errBody(c)
         } catch (e: Exception) { "ntfy: " + e.message }
     }
 
@@ -29,7 +32,7 @@ object Net {
             c.doOutput = true; c.setFixedLengthStreamingMode(body.size)
             c.outputStream.use { it.write(body) }
             val code = c.responseCode
-            if (code in 200..299) null else "ntfy код $code"
+            if (code in 200..299) null else "ntfy код $code " + errBody(c)
         } catch (e: Exception) { "ntfy: " + e.message }
     }
 

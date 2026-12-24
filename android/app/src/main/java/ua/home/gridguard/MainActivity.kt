@@ -814,7 +814,7 @@ class MainActivity : Activity() {
                     val body = Journal.dump(24)
                     val stamp = System.currentTimeMillis() / 1000
                     // одне повідомлення (ntfy сам зробить вкладення): раніше було до 25 штук і вичерпувало добовий ліміт
-                    var err: String? = Net.publish(topic, body.takeLast(120_000), "log $stamp 1/2")
+                    var err: String? = Net.publish(topic, body.take(120_000), "log $stamp 1/2")
                     if (err == null) { val gz = Telemetry.gz(24); if (gz != null) err = Net.publishBytes(topic, gz, "tel $stamp 2/2", "tel-$stamp.csv.gz") else Net.publish(topic, "телеметрії ще нема", "tel $stamp 2/2") }
                     h.post {
                         isEnabled = true; text = "Відправити журнал Claude"
