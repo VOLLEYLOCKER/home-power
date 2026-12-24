@@ -828,7 +828,7 @@
 </style></head><body>
 <div id="clip" style="width:100%;overflow:hidden;position:relative"><div class="widget-shell" id="shell"><div class="content">
  <div id="lvl" style="display:none;border-radius:12px;padding:10px 12px;font-size:12px;font-weight:700"></div><div id="warn" style="display:none;color:#ef4444;font-size:11px;padding:0 4px"></div>
-<div class="plq off" id="plq"><div class="plq-t" id="plqT"></div><div class="plq-s" id="plqS"></div></div>
+<div class="plq off" id="plq"><div class="plq-t" id="plqT"></div><div class="plq-s" id="plqS"></div><div class="plq-s" id="plqN" style="font-weight:600;opacity:.9"></div></div>
 <div class="tm" id="tm"><i></i><span id="meta"></span></div>
 <svg id="sch" class="scn" viewBox="0 112 360 316" width="100%">
 <defs><clipPath id="tk"><rect x="25" y="207" width="50" height="200" rx="11"/></clipPath>
@@ -903,7 +903,7 @@ function setData(d){
   var lv=$('lvl');if(d.lvl>0){lv.style.display='';setTxt(lv,d.lvlText);lv.style.background=d.lvl==3?'#ef4444':d.lvl==2?'#e67e22':'#f0a020';lv.style.color=d.lvl==1?'#000':'#fff'}else lv.style.display='none';
   var ok=d.ok,soc=Math.max(0,Math.min(100,d.soc)),ch=ok&&d.chg>50,col=zcol(soc);
   $('plq').className='plq '+(ok?'on':'off');setTxt($('plqT'),ok?'СВІТЛО Є':'СВІТЛА НЕМАЄ');
-  setTxt($('plqS'),ok?('вже '+(d.onDur||'—')+(ch?' · заряджається':'')):('вже '+(d.outDur||'—')));
+  setTxt($('plqS'),ok?('вже '+(d.onDur||'—')+(ch?' · заряджається':'')):('вже '+(d.outDur||'—')));setTxt($('plqN'),d.phaseNext||'');
   setTxt($('meta'),d.upd);$('tm').className='tm'+(d.stale?' bad':'');
   $('plugg').style.color=ok?'#2ce59b':'#8fa3b5';$('slash').style.display=ok?'none':'';
   var wr=$('wire');wr.setAttribute('class',ok?'fl':'dimw');if(ok)wr.setAttribute('stroke','#2ce59b');else wr.removeAttribute('stroke');
@@ -935,7 +935,7 @@ function setData(d){
       c.setAttribute('data-on',s.on?1:0);c.setAttribute('data-lock',lock?1:0);
       setTxt(c.querySelector('.socket-name'),s.name);
       var nm=c.querySelector('.socket-nums'),hasV=s.v!=null&&s.v>0,hasA=s.a!=null;
-      var wv=unk?'—':Math.round(s.on?s.w:0),vv=hasV?Math.round(s.v):'—',av=(s.on&&hasA)?f(s.a,2):(unk?'—':'0,00');
+      var wv=unk?'—':(s.id==='bf4ffa26cf268e7fabyum7'?(s.on?'≈200':'0'):Math.round(s.on?s.w:0)),vv=hasV?Math.round(s.v):'—',av=(s.on&&hasA)?f(s.a,2):(unk?'—':'0,00');
       var h2=wv+' <i>Вт</i> · '+vv+' <i>В</i> · '+av+' <i>А</i>';
       if(nm.__h!==h2){nm.__h=h2;nm.innerHTML=h2}nm.className='socket-nums'+(s.on?'':' off');
       var bd=c.querySelector('.socket-st');

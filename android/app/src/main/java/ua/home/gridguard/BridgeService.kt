@@ -469,6 +469,7 @@ class BridgeService : Service() {
         Shared.soc = if (Shared.soc < 0) raw else Shared.soc * (1 - a) + raw * a
         Shared.loadAvg = if (Shared.loadAvg <= 0) pLoad.toDouble() else Shared.loadAvg * 0.95 + pLoad * 0.05
         aggregate(nowMs, gridV, batt)
+        Telemetry.add(when (grid) { Grid.OK -> 'O'; Grid.LOST -> 'L'; else -> 'U' }, gridV, batt, inv, pLoad, loadA, gridA, Shared.chargeW, Shared.soc)
         try { trackCharge(nowMs, batt) } catch (_: Exception) {}
         checkLoad()
 

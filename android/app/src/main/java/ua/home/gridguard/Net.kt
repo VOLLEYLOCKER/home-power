@@ -20,6 +20,19 @@ object Net {
         } catch (e: Exception) { "ntfy: " + e.message }
     }
 
+    /** Двійкове вкладення (gzip). */
+    fun publishBytes(topic: String, body: ByteArray, title: String, filename: String): String? {
+        return try {
+            val c = URL("https://ntfy.sh/$topic").openConnection() as HttpURLConnection
+            c.requestMethod = "POST"; c.connectTimeout = 10000; c.readTimeout = 60000
+            c.setRequestProperty("Title", title); c.setRequestProperty("Filename", filename)
+            c.doOutput = true; c.setFixedLengthStreamingMode(body.size)
+            c.outputStream.use { it.write(body) }
+            val code = c.responseCode
+            if (code in 200..299) null else "ntfy код $code"
+        } catch (e: Exception) { "ntfy: " + e.message }
+    }
+
     /** Усі повідомлення теми за 12 годин (від старих до нових). */
     fun fetch(topic: String): List<JSONObject> {
         val c = URL("https://ntfy.sh/$topic/json?poll=1&since=12h").openConnection() as HttpURLConnection

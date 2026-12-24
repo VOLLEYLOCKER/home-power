@@ -393,6 +393,9 @@ class MainActivity : Activity() {
             val n = System.currentTimeMillis()
             o.put("next", JSONObject().put("t", hm(nx[0] / 1000) + " – " + hm(nx[1] / 1000)).put("u", if (nx[0] <= n) "зараз за графіком" else "через " + dur((nx[0] - n) / 1000)))
         }
+        if (nx != null) { val n2 = System.currentTimeMillis()
+            o.put("phaseNext", if (v.ok) (if (nx[0] > n2) "відключення за графіком через " + dur((nx[0] - n2) / 1000) else "за графіком зараз відключення")
+                else (if (nx[0] <= n2) "за графіком світло з'явиться через " + dur((nx[1] - n2) / 1000) else "за графіком світло буде через " + dur((nx[0] - n2) / 1000) + " і далі")) }
         val sa = org.json.JSONArray()
         for (d in Shared.socks) sa.put(JSONObject().put("id", d.id).put("name", d.name).put("cut", d.cut).put("on", if (d.on == null) JSONObject.NULL else d.on).put("w", d.w ?: 0.0).put("v", d.v ?: JSONObject.NULL).put("a", d.a ?: JSONObject.NULL))
         o.put("socks", sa)
@@ -800,7 +803,8 @@ class MainActivity : Activity() {
                     val body = Journal.dump(24)
                     val stamp = System.currentTimeMillis() / 1000
                     // одне повідомлення (ntfy сам зробить вкладення): раніше було до 25 штук і вичерпувало добовий ліміт
-                    val err: String? = Net.publish(topic, body.takeLast(120_000), "log $stamp 1/1")
+                    var err: String? = Net.publish(topic, body.takeLast(120_000), "log $stamp 1/2")
+                    if (err == null) { val gz = Telemetry.gz(24); if (gz != null) err = Net.publishBytes(topic, gz, "tel $stamp 2/2", "tel-$stamp.csv.gz") else Net.publish(topic, "телеметрії ще нема", "tel $stamp 2/2") }
                     h.post {
                         isEnabled = true; text = "Відправити журнал Claude"
                         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
