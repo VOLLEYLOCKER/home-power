@@ -544,7 +544,7 @@ class BridgeService : Service() {
         o.put("t", live.ts); o.put("g", live.grid); o.put("b", live.batt)
         o.put("soc", Math.round(Shared.soc * 10) / 10.0); o.put("p", live.pLoad)
         o.put("left", Shared.leftMinutes(Shared.soc, Shared.loadAvg, capWh))
-        o.put("ok", Shared.gridOk != false); o.put("o", Shared.outageStart); o.put("lp", live.loadPct)
+        o.put("ok", Shared.gridOk != false); o.put("o", Shared.outageStart); o.put("ok0", Shared.okSince); o.put("lp", live.loadPct)
         o.put("socks", buildSocks()); o.put("dh", Dehu.state()); o.put("cw", Shared.chargeW); Shared.chSess?.let { cs -> o.put("ch", JSONObject().put("a", cs.active).put("t0", cs.t0).put("t1", cs.t1).put("s0", cs.s0).put("s1", cs.s1).put("v0", cs.v0).put("v1", cs.v1).put("wh", cs.wh).put("uah", cs.uah)) }; o.put("wf", Shared.wifiInfo); o.put("ip", localIp()); o.put("tip", tsIp()); o.put("tar", price(System.currentTimeMillis())); o.put("dwh", Math.round(dayWh)); o.put("duah", Math.round(dayUah * 100) / 100.0)
         o.put("ver", Updater.version(this)); o.put("us", Updater.stage); o.put("up", Updater.pct)
         return o
@@ -1008,6 +1008,7 @@ class BridgeService : Service() {
 
     private fun onRestored() {
         Shared.log("Світло повернулось")
+        Shared.okSince = System.currentTimeMillis() / 1000
         Shared.gridOk = true
         try { db.outageEnd(System.currentTimeMillis() / 1000) } catch (_: Exception) {}
         Shared.outageStart = 0

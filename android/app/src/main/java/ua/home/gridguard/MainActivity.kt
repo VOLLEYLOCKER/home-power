@@ -374,7 +374,7 @@ class MainActivity : Activity() {
         o.put("battV", fx(v.batt)); o.put("home", homeW)
         o.put("outDur", if (!v.ok && v.outStart > 0) dur(now() - v.outStart) else "")
         o.put("house", prefs.getInt("house", 4))
-        o.put("onDur", try { val le = db.events(0).lastOrNull(); if (v.ok && le != null && le[1] > 0) dur(now() - le[1]) else "" } catch (e: Throwable) { "" })
+        o.put("onDur", try { val le = db.events(0).lastOrNull(); if (v.ok && le != null && le[1] > 0) dur(now() - maxOf(le[1], Shared.okSince)) else if (v.ok && Shared.okSince > 0) dur(now() - Shared.okSince) else "" } catch (e: Throwable) { "" })
         o.put("homeNote", if (viewMode || Shared.live?.pLoad != 0) "поточне навантаження" else "оцінка за струмом мережі")
         invHist.add(homeW.toDouble() + chg); while (invHist.size > 60) invHist.removeAt(0)
         o.put("hist", org.json.JSONArray(homeHist)); o.put("ihist", org.json.JSONArray(invHist))
@@ -1068,6 +1068,7 @@ class MainActivity : Activity() {
 
     private fun parseRemote(last: JSONObject) {
         remoteDh = last.optJSONObject("dh")?.toString() ?: "{}"
+        Shared.okSince = last.optLong("ok0", 0)
         try { ClientPoll.onData(applicationContext, last) } catch (_: Throwable) {}
         Shared.remote = Shared.Remote(last.getLong("t"), last.getDouble("g"), last.getDouble("b"), last.getDouble("soc"), last.getInt("p"),
             last.getInt("left"), last.getBoolean("ok"), last.optLong("o", 0), last.optInt("lp", 0))

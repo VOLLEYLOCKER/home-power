@@ -43,6 +43,7 @@ object Shared {
     class Sock(val id: String, val name: String, val on: Boolean?, val w: Double?, val cut: Boolean, val v: Double? = null, val a: Double? = null, val k: Double? = null)
     /** Сервер — локальний опит, перегляд — те, що прийшло від сервера. */
     @Volatile var socks: List<Sock> = emptyList()
+    @Volatile var okSince: Long = 0   // коли востаннє повернулось світло (с)
     @Volatile var chargeW: Int = 0   // потужність зарядки батарей від мережі, Вт
     @Volatile var curLoadLevel: Int = 0
     @Volatile var hubIp: String = ""
