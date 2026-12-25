@@ -223,7 +223,7 @@ class BridgeService : Service() {
             if (sv != null && sv.size >= 7) { chT0 = sv[1].toLong(); chT1 = sv[2].toLong(); chS0 = sv[3].toDouble(); chV0 = sv[4].toDouble(); chWh = sv[5].toDouble(); chUah = sv[6].toDouble() }
         } catch (_: Exception) {}
         try { db.dedupe() } catch (_: Exception) {}
-        capWh = Shared.capOf(p.getString("cap", "5300"))
+        capWh = Shared.capOf(p.getString("cap", "2500"))
         topic = p.getString("topic", "") ?: ""
         if (topic.isBlank()) {
             val ch = "abcdefghijklmnopqrstuvwxyz0123456789"
@@ -967,7 +967,7 @@ class BridgeService : Service() {
             if (vals.size < 3) return
             vals.sort(); val med = vals[vals.size / 2]
             if (med !in 2000.0..12000.0) return
-            val cur = Shared.capOf(getSharedPreferences("cfg", MODE_PRIVATE).getString("cap", "5300"))
+            val cur = Shared.capOf(getSharedPreferences("cfg", MODE_PRIVATE).getString("cap", "2500"))
             if (Math.abs(med - cur) / cur > 0.03) {
                 getSharedPreferences("cfg", MODE_PRIVATE).edit().putString("cap", (Math.round(med / 10) * 10).toString()).apply()
                 capWh = Math.round(med / 10) * 10.0

@@ -162,7 +162,7 @@ class MainActivity : Activity() {
             return V(r.ts, r.gridOk, r.grid, r.batt, r.soc, r.pLoad, r.loadPct, r.leftMin, r.outageStart, 0.0)
         }
         val l = Shared.live ?: return null
-        val cap = Shared.capOf(prefs.getString("cap", "5300"))
+        val cap = Shared.capOf(prefs.getString("cap", "2500"))
         val soc = if (Shared.soc < 0) Shared.socFromV(l.batt) else Shared.soc
         return V(l.ts, Shared.gridOk != false && l.grid >= 150, l.grid, l.batt, soc, l.pLoad, l.loadPct,
             Shared.leftMinutes(soc, Shared.loadAvg, cap), Shared.outageStart, l.gridA)
@@ -362,7 +362,7 @@ class MainActivity : Activity() {
         val sockSum = Shared.socks.sumOf { it.w ?: 0.0 }.toInt()
         val homeW = maxOf(v.p, sockSum)
         val chg = if (v.ok) Shared.chargeW else 0
-        val cap = Shared.capOf(prefs.getString("cap", "5300"))
+        val cap = Shared.capOf(prefs.getString("cap", "2500"))
         val tar = if (viewMode) Shared.tariff else (prefs.getString("tar", "4.32")!!.replace(',', '.').toDoubleOrNull() ?: 4.32)
         homeHist.add(homeW.toDouble()); while (homeHist.size > 60) homeHist.removeAt(0)
         val alwaysW = Shared.socks.filter { !it.cut }.sumOf { it.w ?: 0.0 }
@@ -415,7 +415,7 @@ class MainActivity : Activity() {
 
     inner class PageBridge {
         @android.webkit.JavascriptInterface fun clock(): Long = now()
-        @android.webkit.JavascriptInterface fun cfg(): String = JSONObject().put("tar", tariffNow()).put("cap", Shared.capOf(prefs.getString("cap", "5300"))).toString()
+        @android.webkit.JavascriptInterface fun cfg(): String = JSONObject().put("tar", tariffNow()).put("cap", Shared.capOf(prefs.getString("cap", "2500"))).toString()
         /** Відключення + фази «увімкнення/зарядка», від `from`. */
         /** Енергія по розетках (Вт·год) і виміряна зарядка за період — з хвилинних записів. */
         private fun skWh(a: Long, b: Long): Pair<JSONObject, Double> {
@@ -428,7 +428,7 @@ class MainActivity : Activity() {
             return Pair(o, if (has) chg else -1.0)
         }
         @android.webkit.JavascriptInterface fun out(from: Long): String {
-            val tar = tariffNow(); val cap = Shared.capOf(prefs.getString("cap", "5300"))
+            val tar = tariffNow(); val cap = Shared.capOf(prefs.getString("cap", "2500"))
             val evs = db.events(from)
             val arr = org.json.JSONArray()
             for ((i, e) in evs.withIndex()) {
@@ -921,7 +921,7 @@ class MainActivity : Activity() {
                 sfield(c, "Tuya Access ID", "tid", "", false, prefs.getString("tid", "")!!)
                 sfield(c, "Tuya Access Secret", "tsec", "", true, prefs.getString("tsec", "")!!)
                 sfield(c, "Bluetooth-адреса модуля", "mac", "", false, prefs.getString("mac", "E8:88:6C:53:13:21")!!)
-                sfield(c, "Корисна ємність батарей, Вт·год", "cap", "", false, Shared.capOf(prefs.getString("cap", "5300")).toInt().toString())
+                sfield(c, "Корисна ємність батарей, Вт·год", "cap", "", false, Shared.capOf(prefs.getString("cap", "2500")).toInt().toString())
                 sfield(c, "Тариф, грн/кВт·год", "tar", "", false, prefs.getString("tar", "4.32")!!)
                 sfield(c, "Нічний тариф 23:00–07:00 (порожньо — як денний)", "tarn", "", false, prefs.getString("tarn", "")!!)
                 c.addView(CheckBox(this).apply { text = "Вимикати розетки, коли зникає світло"; setTextColor(Color.WHITE); isChecked = prefs.getBoolean("autocut", true)

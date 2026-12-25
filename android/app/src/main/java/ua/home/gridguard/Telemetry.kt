@@ -26,12 +26,12 @@ object Telemetry {
                 for (d in devs) sb.append(",").append(d.name.replace(',', ' ')).append(" on;W;V;A")
                 sb.append('\n')
             }
-            sb.append(now / 1000).append(',').append(g).append(',').append("%.1f".format(gridV)).append(',').append("%.2f".format(batt)).append(',').append("%.1f".format(inv))
-                .append(',').append(pLoad).append(',').append("%.1f".format(loadA)).append(',').append("%.1f".format(gridA)).append(',').append(chW).append(',').append("%.1f".format(soc))
+            sb.append(now / 1000).append(',').append(g).append(',').append("%.1f".format(java.util.Locale.US, gridV)).append(',').append("%.2f".format(java.util.Locale.US, batt)).append(',').append("%.1f".format(java.util.Locale.US, inv))
+                .append(',').append(pLoad).append(',').append("%.1f".format(java.util.Locale.US, loadA)).append(',').append("%.1f".format(java.util.Locale.US, gridA)).append(',').append(chW).append(',').append("%.1f".format(java.util.Locale.US, soc))
             for (d in devs) {
                 val on = when (Shared.socks.firstOrNull { it.id == d.id }?.on) { true -> "1"; false -> "0"; else -> "-" }
-                sb.append(',').append(on).append(';').append(Shared.watts[d.id]?.let { "%.1f".format(it) } ?: "").append(';')
-                    .append(Shared.volts[d.id]?.let { "%.1f".format(it) } ?: "").append(';').append(Shared.amps[d.id]?.let { "%.3f".format(it) } ?: "")
+                sb.append(',').append(on).append(';').append(Shared.watts[d.id]?.let { "%.1f".format(java.util.Locale.US, it) } ?: "").append(';')
+                    .append(Shared.volts[d.id]?.let { "%.1f".format(java.util.Locale.US, it) } ?: "").append(';').append(Shared.amps[d.id]?.let { "%.3f".format(java.util.Locale.US, it) } ?: "")
             }
             sb.append('\n')
             f.appendBytes(sb.toString().toByteArray())
